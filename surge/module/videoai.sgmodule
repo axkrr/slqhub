@@ -1,0 +1,18 @@
+#!name=AI短剧
+#!desc=黄果、黄果AI、2048ai
+#!category=adblock
+#!author=@axkrr
+#!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/adblocker.png
+#!update=2026-11-29
+
+[Map Local]
+^https://huangguoai\.com/api/site/home-slots data-type=base64 data="eyJzdGF0dXMiOjEsImRhdGEiOnsiaXRlbXMiOltdfX0=" status-code=200 header="Content-Type:application/json"
+^https://huangguoai\.com/api/media/prerolls/\d+/playback data-type=base64 data="e30=" status-code=200 header="Content-Type:application/json"
+^https://2048ai\.vip/api/v1/(?:ads|ai-selection/config)(?:[?#]|$) data-type=base64 data="e30=" status-code=200 header="Content-Type:application/json"
+
+[Body Rewrite]
+http-response ^https://huangguo\.video/(?!(?:api|static|assets)/) (?i)</head> <style>div.hg-exo-slot,div.hg-exo-slot-list,.hg-tile-slot-list{display:none!important}</style></head>
+http-response ^https://huangguoai\.com/(?!(?:api|static|assets)/) (?i)</head> <style>.hg-ssp-slot,.hg-ssp-pause,.hg-ssp-floating,.hg-home-ssp-row,.hg-ssp-carousel-pair{display:none!important}</style></head>
+
+[MITM]
+hostname = %APPEND% huangguo.video, huangguoai.com, 2048ai.vip
