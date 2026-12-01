@@ -5,6 +5,6 @@
 #!update=2026-12-01
 
 [Script]
-tf_relay = type=http-request,pattern=^http://tf-relay\.test(?::8799)?/,requires-body=true,max-size=1048576,timeout=60,debug=1,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/tf_relay.js
+tf_relay = type=http-request,pattern=^http://tf-relay\.test(?::8799)?/,requires-body=true,max-size=1048576,timeout=60,debug=1,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/testflight-relay.js
 # 每天00、05、10、15、20点强制重新认证；账号之间并发。
-tf_relay_refresh = type=cron,cronexp="0 */5 * * *",timeout=300,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/tf_relay.js
+tf_relay_refresh = type=cron,cronexp="0 */5 * * *",timeout=300,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/testflight-relay.js
