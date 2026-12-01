@@ -1,0 +1,43 @@
+/**
+ * @name boss_pure
+ * @desc BOSS直聘净化
+ * @author @axkrr
+ * @update 2026-12-01
+*/
+
+const TRACKERS = [
+    /^(logapi-ios|apm-ios)\.zhipin\.com$/
+];
+
+function splitUrl(url) {
+    const m = /^https?:\/\/([^\/?#]+)([^?#]*)/.exec(url);
+    if (!m) return null;
+    return { host: m[1].split(":")[0], path: m[2] };
+}
+
+(function main() {
+    try {
+        const s = splitUrl($request.url);
+        if (!s) { $done({}); return; }
+
+        // 必须204
+        if (typeof $response === "undefined") {
+            for (const t of TRACKERS) {
+                if (t.test(s.host)) {
+                    $done({ response: { status: 204, headers: { "Content-Length": "0" }, body: "" } });
+                    return;
+                }
+            }
+            $done({});
+            return;
+        }
+
+        $done({});
+    } catch (e) {
+        $done({});
+    }
+})();
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = { TRACKERS };
+}
