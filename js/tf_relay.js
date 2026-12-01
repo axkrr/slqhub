@@ -9,6 +9,105 @@
 // 这里伪造Surge全局，业务逻辑一行未动。
 const __ctx = () => globalThis.__tfCtx;
 
+// ===== 诊断日志：带毫秒耗时，只输出阶段与状态，不输出凭据或正文 =====
+const __t0 = Date.now();
+let __stage = "init";
+/** 本次执行的阶段轨迹；每次阶段变化都增量落盘。 */
+const __trace = [];
+const __traceMax = 400;
+const __TRACE_KEY = "tf.diag.trace";
+let __traceKind = "?";
+let __traceOk = false;
+let __traceSkip = false;
+let __traceWrites = 0;
+/** 把当前轨迹写进最近执行记录（最多8条）。
+ * 平台强杀不会走任何出口，所以只能边跑边写；同一条记录用 at 去重后原地更新。
+ * @param {boolean} [final]
+ */
+const __flushTrace = (final = false) => {
+  if (__traceSkip) return;
+  // 前 6 次推进逐条写，之后按每 8 条节流，避免频繁写存储。
+  if (!final && __traceWrites++ > 6 && __trace.length % 8 !== 0) return;
+  try {
+    const prev = JSON.parse(globalThis.$persistentStore?.read?.(__TRACE_KEY) || "[]");
+    const list = Array.isArray(prev) ? prev : [];
+    const entry = {
+      at: __runId,
+      kind: __traceKind,
+      ok: final ? __traceOk : undefined,
+      running: !final,
+      stage: __stage,
+      totalMs: Date.now() - __t0,
+      lines: __trace.slice(),
+    };
+    const rest = list.filter(item => item?.at !== __runId);
+    const next = [entry, ...rest].slice(0, 8);
+    globalThis.$persistentStore?.write?.(JSON.stringify(next), __TRACE_KEY);
+  } catch { /* 诊断落盘失败不影响主流程 */ }
+};
+// 同一次执行的所有增量写共用这一个id。
+const __runId = new Date().toISOString() + "-" + Math.random().toString(36).slice(2, 7);
+/** 记录当前阶段；日志同时写控制台和轨迹。
+ * @param {string} name @param {*} [extra]
+ */
+const __log = (name, extra) => {
+  __stage = name;
+  const ms = Date.now() - __t0;
+  const line = String(ms).padStart(6) + "ms " + name + (extra === undefined ? "" : " " + __safe(extra));
+  console.log("[TF-Relay] " + line);
+  if (__trace.length < __traceMax) __trace.push(line);
+  __flushTrace(false);
+};
+/** 调试日志摘要：长度、状态、耗时，不落正文。 @param {*} value */
+const __safe = value => {
+  try {
+    if (typeof value === "string") return value.length > 300 ? JSON.stringify(value.slice(0, 300)) + "..." : value;
+    return JSON.stringify(value);
+  } catch {
+    return "[unserializable]";
+  }
+};
+/** 请求简报：方法 + 主机 + 路径，去掉查询串。 */
+const __brief = url => {
+  try {
+    const u = new URL(url);
+    return u.host + u.pathname;
+  } catch {
+    return String(url).slice(0, 120);
+  }
+};
+
+// ===== 全局时间预算 =====
+// 平台会在 timeout（默认 10s，模块里设 60s）后强行终结脚本；
+// 这里在所有上游请求上共享一个更早的截止时间，让超时变成可读的业务错误。
+const __budget = { ms: Infinity };
+let __deadline = Infinity;
+// 平台会把脚本强行终结；看门狗必须比它早，才能回一个可读错误。
+// Egern 的脚本 timeout 默认只有 10 秒（最大600），而单次上游请求就要 20 秒——
+// 所以模块里必须把 timeout 调大，并用 RELAY_TIMEOUT 告诉脚本还剩多少可用。
+// 注意：ctx 要等入口才有，这里延迟到入口再算。
+let __watchdogMs = 52000;
+/** 从 env.RELAY_TIMEOUT 推算看门狗；不填按 52 秒（配合 timeout:60）。
+ * @param {Object} env
+ */
+const __initWatchdog = env => {
+  const raw = Number(env?.RELAY_TIMEOUT);
+  const sec = Number.isFinite(raw) && raw > 3 ? Math.min(raw, 590) : 52;
+  // 留 8 秒给回包和收尾。
+  __watchdogMs = Math.max(3000, sec * 1000 - 8000);
+};
+/** 设定整体预算；注意平台自己也会在模块 timeout 后终结脚本。
+ * @param {number} seconds
+ */
+const __setDeadline = seconds => { __deadline = Date.now() + seconds * 1000; };
+const __remaining = () => Math.max(0, __deadline - Date.now());
+/** 在全局截止时间内取较小的超时；已经超时就立刻抛 HTTP_TIMEOUT。 @param {number} seconds */
+const __slice = seconds => {
+  const left = __remaining();
+  if (left <= 0) throw Object.assign(new Error("HTTP timeout"), { code: "HTTP_TIMEOUT", budget: true });
+  return Math.min(seconds * 1000, left) / 1000;
+};
+
 const __out = h => {
   const o = {};
   if (!h) return o;
@@ -80,6 +179,12 @@ globalThis.$done = payload => {
 
 export default async function (ctx) {
   globalThis.__tfCtx = ctx;
+  __traceSkip = false;
+  __traceKind = ctx.request ? "http" : ctx.cron !== undefined ? "schedule" : "generic";
+  __initWatchdog(ctx.env);
+  __log("entry", { kind: __traceKind, timeoutSec: Math.round(__watchdogMs / 1000) + 8 });
+  // 上游请求共享同一预算，比看门狗更早，才能正常回包。
+  __setDeadline(__watchdogMs / 1000 - 4);
 
   const req = ctx.request;
   const inRequest = !!req;
@@ -94,6 +199,9 @@ export default async function (ctx) {
   }
   const reqMethod = inRequest ? String(req.method || "GET").toUpperCase() : "";
   globalThis.$request = inRequest ? { url: req.url, method: reqMethod, headers: __out(req.headers), body: reqBody } : undefined;
+  if (inRequest) __log("request", { m: reqMethod, to: __brief(req.url), bodyLen: (reqBody || "").length });
+  // 诊断接口只做存取，不占用最近执行记录的位置。
+  if (inRequest && /\/api\/v1\/control\/diag(?:\?|$)/.test(req.url || "")) __traceSkip = true;
 
   const arg = ctx.env?.ARGUMENT ?? ctx.env?.argument ?? "";
   globalThis.__tfArgument = arg || "";
@@ -104,21 +212,45 @@ export default async function (ctx) {
   // 原脚本用this.$request区分请求与定时任务。
   const bound = { $request: globalThis.$request };
 
-  const run = (async () => { await __tfMain.call(bound); })().catch(() => {});
+  const run = (async () => { await __tfMain.call(bound); })().catch(e => __log("main-threw", String(e?.message || e)));
 
-  const timer = new Promise(r => setTimeout(() => r("TIMEOUT"), 55000));
+  // 看门狗：留下最后一次阶段名，避免只看到平台层的aborted。
+  // 超时不再静默abort——那会让客户端只收到"operation was aborted"，看不出原因。
+  const timer = new Promise(r => setTimeout(() => r("TIMEOUT"), __watchdogMs));
   const winner = await Promise.race([wait, timer]);
-  if (winner === "TIMEOUT") return ctx.abort();
+  if (winner === "TIMEOUT") {
+    const stuckAt = __stage;
+    const elapsed = Date.now() - __t0;
+    __log("watchdog-timeout", { stuckAt, elapsedMs: elapsed });
+    __traceOk = false;
+    __flushTrace(true);
+    if (!inRequest) return; // 定时任务没有客户端可回包
+    const reply = {
+      status: 504,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      body: JSON.stringify({ messages: [{ messageType: "ERROR", code: 900006,
+        message: `中转脚本执行超时（卡在 ${stuckAt}，已用 ${Math.round(elapsed / 1000)}s）` }] }),
+    };
+    // 不要等run——它正是卡住的那个，等下去会被平台终结。
+    return ctx.respond(reply);
+  }
   await run.catch(() => {});
 
   const p = winner;
-  if (!p) return;
+  if (!p) { __log("no-reply"); __flushTrace(); return; }
   const res = p.response || p;
-  if (!res || res.status === undefined) return;
+  if (!res || res.status === undefined) {
+    __log("no-status-reply", { keys: Object.keys(p || {}).slice(0, 8) });
+    __flushTrace(true);
+    return;
+  }
 
   const headers = __out(res.headers);
   // HEAD不能带响应体，否则上游长度与实际不符。
   const body = reqMethod === "HEAD" ? undefined : (res.body ?? "");
+  __log("respond", { status: res.status, bodyLen: String(body ?? "").length });
+  __traceOk = true;
+  __flushTrace(true);
   return ctx.respond({ status: res.status, headers, body });
 }
 
@@ -145,19 +277,34 @@ const http = (() => {
     /** @type {Object} */
     const { timeout: seconds = timeout, ...op } = typeof options === "string" ? { url: options } : options
     const { promise, resolve, reject } = Promise.withResolvers()
+    const startedAt = Date.now()
+    const target = __brief(op.url)
+    // 整体预算优先：单次请求超时不许超过剩余预算。
+    let budgeted
+    try { budgeted = __slice(seconds) } catch (error) { reject(error); return promise.finally(() => {}) }
+    if (budgeted < seconds) __log("http-budget-cut", { m: method, to: target, want: seconds, got: budgeted })
+    const effective = budgeted
     /** @type {ReturnType<typeof setTimeout>} */
-    const timer = setTimeout(() => reject(Object.assign(new Error("HTTP timeout"), { code: "HTTP_TIMEOUT" })), seconds * 1000)
+    const timer = setTimeout(() => {
+      __log("http-local-timeout", { m: method, to: target, sec: effective, ms: Date.now() - startedAt })
+      reject(Object.assign(new Error("HTTP timeout"), { code: "HTTP_TIMEOUT" }))
+    }, effective * 1000)
     try {
       // 业务层统一秒制；只有 Surge 原生请求使用秒，其他平台使用毫秒。
-      send({ ...op, method, timeout: IS_SURGE ? seconds : seconds * 1000 }, response => {
-        if (response.error) return reject(response.error)
+      send({ ...op, method, timeout: IS_SURGE ? effective : effective * 1000 }, response => {
+        const ms = Date.now() - startedAt
+        if (response.error) {
+          __log("http-failed", { m: method, to: target, ms, err: String(response.error?.message || response.error).slice(0, 160) })
+          return reject(response.error)
+        }
+        __log("http", { m: method, to: target, ms, status: response.status ?? response.statusCode })
         resolve({ status: response.status ?? response.statusCode, headers: response.headers || {}, body: response.body ?? "" })
       })
     } catch (error) {
+      __log("http-threw", { m: method, to: target, err: String(error?.message || error).slice(0, 160) })
       reject(error)
     }
-    return promise.finally(() => clearTimeout(timer))
-  }
+    return promise.finally(() => clearTimeout(timer))  }
   return Object.fromEntries(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].map(method => [
     method.toLowerCase(),
     /** @param {Object|string} options @param {number} [timeout] */
@@ -1974,6 +2121,23 @@ const controlReply = (status, payload, headers = {}) => ({
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
   body: JSON.stringify(payload),
 });
+
+// ===== 诊断记录读写 =====
+const DIAG_TRACE_KEY = "tf.diag.trace";
+/** 读取最近执行轨迹。 @returns {Array} */
+const readDiagTrace = () => {
+  try {
+    const raw = storage.readJSON(DIAG_TRACE_KEY, []);
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+};
+/** 清空诊断记录。 @returns {Object} */
+const clearDiagTrace = () => {
+  try { storage.set(DIAG_TRACE_KEY, "[]"); } catch { /* 清不掉也无所谓 */ }
+  return { cleared: true };
+};
 const importError = (status, code, message) => Object.assign(new Error(message), { status, code });
 const importObject = value => !!value && typeof value === "object" && !Array.isArray(value);
 const importText = value => typeof value === "string" && value.trim().length > 0 && !/[\r\n\0]/.test(value);
@@ -2442,6 +2606,10 @@ const controlRoutes = [
   { method: "GET", path: /^\/api\/v1\/maintenance\/refresh$/, callback: req => handleControl(req, () => controlReply(200, { data: readScheduledReport() })) },
   { method: "*", path: /^\/api\/v1\/maintenance\/refresh$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 POST 执行或 GET 读取定时刷新任务" } }, { Allow: "GET, POST" }) }) },
   { method: "GET", path: /^\/api\/v1\/control\/status$/, callback: req => handleControl(req, controlStatus) },
+  // 诊断：读取最近几次执行的阶段轨迹，用于排查平台层超时。不返回正文和凭据。
+  { method: "GET", path: /^\/api\/v1\/control\/diag$/, callback: () => ({ response: controlReply(200, { data: readDiagTrace() }) }) },
+  { method: "DELETE", path: /^\/api\/v1\/control\/diag$/, callback: () => ({ response: controlReply(200, { data: clearDiagTrace() }) }) },
+  { method: "*", path: /^\/api\/v1\/control\/diag$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 GET 读取或 DELETE 清除诊断记录" } }, { Allow: "GET, DELETE" }) }) },
   { method: "POST", path: /^\/api\/v1\/control\/initialize$/, callback: req => handleControl(req, initializeControl) },
   { method: "POST", path: /^\/api\/v1\/store-accounts\/import$/, callback: async req => ({ response: await handleAccountImport(req) }) },
   { method: "GET", path: /^\/api\/v1\/store-accounts$/, callback: req => handleControl(req, listStoreAccounts) },
@@ -2563,24 +2731,33 @@ const routeRequest = (() => {
 // main 只负责执行类型、路由交付与默认转发；错误出口保持不变。
 async function __tfMain() {
   try {
+    __log("main-start");
     const req = this.$request ? createRequestContext() : null;
     // 入口先检查；控制接口仍可上报新版本、读取或清理本地数据。
     if (!req || !req.path.startsWith("/api/"))
       assertClientVersion(storedClientVersion());
     if (!req) {
-      await runScheduledRefresh();
+      __log("schedule-start");
+      const report = await runScheduledRefresh();
+      __log("schedule-done", report && { state: report.state, total: report.totals?.total });
       return finish();
     }
 
+    __log("route", { m: req.method, p: req.path });
     const response = await routeRequest(req)
     if (response) {
+      __log("route-local", { status: response.response?.status });
       if (response.response?.status === 426)
         notify("TestFlight 中转：版本不支持", exactParse(response.response.body).error?.message || "请检查 TestFlight 版本，最低支持 4.4.1");
       return finish(response)
     }
 
-    finish(await forwardRequest(req))
+    __log("forward-start");
+    const forwarded = await forwardRequest(req)
+    __log("forward-done", { status: forwarded?.response?.status });
+    finish(forwarded)
   } catch (error) {
+    __log("main-catch", { stage: __stage, err: String(error?.message || error).slice(0, 200) });
     if (error?.status === 426) notify("TestFlight 中转：版本不支持", error.message);
     logError(error);
     finish(this.$request ? { response: createErrorResponse(error) } : undefined);
