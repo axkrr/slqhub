@@ -5,6 +5,8 @@
  * @update 2026-12-01
 */
 
+const FEED_PROMO_TYPES = [4, 10];
+
 const ENDPOINTS = [
     { path: "/operation/ad/bidMainPage", field: "data", value: null },
     { path: "/operation/ad/bannerBid", field: "data", value: null },
@@ -12,17 +14,26 @@ const ENDPOINTS = [
     { path: "/operation/ad/getAdRecommend", field: "data.adRecommendList", value: [] },
     { path: "/operation/ad/getAds", field: "data", value: "auto" },
     { path: "/operation/ad/getAdSpaceDeliveryInfo", field: "data", value: "auto" },
+    { path: "/operation/commercialAd/listCommercialAd", field: "data.adList", value: [] },
     { path: "/adSlot/getAdvertisement", field: "data", value: "auto" },
     { path: "/operation-ad-slot/getAdvertisement", field: "data", value: "auto" },
     { path: "/adSlot/listPopup", field: "data", value: "auto" },
-    { path: "/ad/adConfigs", field: "data", value: "auto" }
+    { path: "/ad/adConfigs", field: "data", value: "auto" },
+    { path: "/bdp/operation/getPopupInfo", field: "data.items", value: [] },
+    { path: "/campusbusiness/campusNotice/getPriorPushMatchPositionNoticeInfo", field: "data", value: null },
+    { path: "/campusaitool/aiChatSession/getCampusHomeButton", field: "data", value: null },
+    { path: "/campusbusiness/campusAppHome/getCampusAppHomeTop", field: "data.topCompaniesCollectionDTO.companyList", value: [] }
 ];
+
+const FEED_PATH = "/zqcontentimpl/homeRecommend/getHomeRecommendContents";
 
 const NOTIFY_PATH = "/feedback/notify/listNotify";
 
 const TRACKERS = [
     /^(cnlogs\.umeng\.com|cnlogs\.umengcloud\.com|resolve\.umeng\.com|utoken\.umeng\.com)$/,
     /^(c-gtc|c-hzgt2|sdk-open-phone)\.getui\.(net|com)$/,
+    /^(ido|c-ido)\.gepush\.com$/,
+    /^mpush-api\.aliyun\.com$/,
     /^pro\.bugly\.qq\.com$/
 ];
 
@@ -36,6 +47,8 @@ const PUSH = [
         run: (o) => { if (!("status" in o)) return null; o.status = "0"; return o; }
     }
 ];
+
+const HOSTS = ["cgate.zhaopin.com", "cgate.zhaopin.cn"];
 
 function splitUrl(url) {
     const m = /^https?:\/\/([^\/?#]+)([^?#]*)/.exec(url);
@@ -73,7 +86,7 @@ function shape(original, value) {
 
 function purify(url, body) {
     const s = splitUrl(url);
-    if (!s || s.host !== "cgate.zhaopin.com" && s.host !== "cgate.zhaopin.cn") return null;
+    if (!s || !HOSTS.includes(s.host)) return null;
 
     const ep = ENDPOINTS.find((x) => x.path === s.path);
     if (!ep) return null;
@@ -91,10 +104,31 @@ function purify(url, body) {
     return JSON.stringify(obj);
 }
 
+function filterFeed(url, body) {
+    const s = splitUrl(url);
+    if (!s || !HOSTS.includes(s.host) || s.path !== FEED_PATH) return null;
+
+    const obj = parse(body);
+    if (!obj || !obj.data || !Array.isArray(obj.data.templates)) return null;
+
+    const src = obj.data.templates;
+    const kept = src.filter((t) => {
+        if (!t) return false;
+        if (FEED_PROMO_TYPES.indexOf(t.type) > -1) return false;
+        const banner = t.data && t.data.banner;
+        if (Array.isArray(banner) && banner.length > 0) return false;
+        return true;
+    });
+    if (kept.length === src.length) return null;
+
+    obj.data.templates = kept;
+    obj.data.total = kept.length;
+    return JSON.stringify(obj);
+}
+
 function filterNotify(url, body) {
     const s = splitUrl(url);
-    if (!s || s.host !== "cgate.zhaopin.com" && s.host !== "cgate.zhaopin.cn") return null;
-    if (s.path !== NOTIFY_PATH) return null;
+    if (!s || !HOSTS.includes(s.host) || s.path !== NOTIFY_PATH) return null;
 
     const obj = parse(body);
     if (!obj || !obj.data || !Array.isArray(obj.data.list)) return null;
@@ -130,7 +164,9 @@ function filterNotify(url, body) {
             return;
         }
 
-        const out = purify($request.url, $response.body) || filterNotify($request.url, $response.body);
+        const out = purify($request.url, $response.body)
+            || filterFeed($request.url, $response.body)
+            || filterNotify($request.url, $response.body);
         if (!out) { $done({}); return; }
         $done({ body: out });
     } catch (e) {
@@ -139,5 +175,5 @@ function filterNotify(url, body) {
 })();
 
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = { purify, filterNotify, ENDPOINTS };
+    module.exports = { purify, filterFeed, filterNotify, ENDPOINTS };
 }
