@@ -6,6 +6,9 @@
 */
 const _ctx = () => globalThis.__tfCtx;
 
+// Egern没有续发能力，恒为false
+const IS_SURGE = false;
+
 const plainHeaders = h => {
     const out = {};
     if (!h) return out;
@@ -2075,7 +2078,7 @@ const runScheduledRefresh = async (trigger = "cron") => {
 const controlStatus = () => controlReply(200, { data: { version: 1, client: storage.readJSON(CLIENT_PROTOCOL_KEY) } });
 const controlBody = names => {
     let body;
-
+    try { body = exactParse($request.body || ""); } catch { }
     if (!importObject(body) || Object.keys(body).some(name => !names.includes(name)))
         throw importError(400, "invalid_request", "控制请求格式不正确");
     return body;
