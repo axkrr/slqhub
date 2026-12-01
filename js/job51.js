@@ -16,7 +16,15 @@ const ENDPOINTS = [
     { path: "/open/51job-activities/secJob/queryTempPromoteV2", field: "resultbody", value: "auto" },
     { path: "/open/tab/good-job/modules", field: "resultbody.kingKongList", value: [] },
     { path: "/open/tab/good-job/modules", field: "resultbody.zoneList", value: [] },
-    { path: "/open/tab/good-job/modules", field: "resultbody.bannerList", value: [] }
+    { path: "/open/tab/good-job/modules", field: "resultbody.bannerList", value: [] },
+    { path: "/open/user-task/user/task/init", field: "resultbody.availableTaskList", value: [] },
+    { path: "/open/my-page/v2", field: "resultbody.rightsGuidanceCopy", value: null },
+    { path: "/open/my-page/v2", field: "resultbody.rightsGuidanceList", value: [] },
+    { path: "/open/my-page/v2", field: "resultbody.taskGuide", value: null },
+    { path: "/open/user-task/main", field: "resultbody.taskList", value: [] },
+    { path: "/open/user-task/main", field: "resultbody.showDailyReport", value: false },
+    { path: "/open/user-task/clock/clock-module", field: "resultbody", value: "auto" },
+    { path: "/open/noauth/advancedFilterCard/info", field: "resultbody", value: "auto" }
 ];
 
 const CARD_PATH = "/open/new-second-tab/card-list";
@@ -24,6 +32,8 @@ const CARD_PATH = "/open/new-second-tab/card-list";
 const DYNAMIC_PATH = "/open/noauth/recommend/job-tab-dynamic";
 
 const ASSISTANT_PATH = "/open/user-push/assistant/im-page/query";
+const IM_CONFIG_PATH = "/imbc/open/common/risk/getGlobalConfig";
+const QUICK_SCREEN_PATH = "/imchat/open/chat/quickScreen/list";
 const ASSEMBLE_PATH = "/open/user-push/assistant/queryAssembleList";
 
 const PROMO_MSG = /vip_upgrade|reward_notice|right_open|user_task_job_report|attention_zone|_coin_|promotion|activity/i;
@@ -40,7 +50,7 @@ const PUSH = [
     }
 ];
 
-const HOSTS = ["cupid.51jobapp.com", "appapi.51jobapp.com"];
+const HOSTS = ["cupid.51jobapp.com", "appapi.51jobapp.com", "cupid.51job.com"];
 
 function splitUrl(url) {
     const m = /^https?:\/\/([^\/?#]+)([^?#]*)/.exec(url);
@@ -151,9 +161,20 @@ function filterAssistant(url, body) {
         if (kept.length !== src.length) {
             obj.resultbody.unReadMsgPool = kept;
             obj.resultbody.msgNum = kept.length;
+            if (kept.length === 0) obj.resultbody.lastMsg = null;
             changed = true;
         }
     }
+
+    // 消息页顶部互动与感兴趣入口由IM配置下发
+    if (s.path.endsWith(IM_CONFIG_PATH) && obj.resultbody.clientConfig) {
+        const cc = obj.resultbody.clientConfig;
+        for (const k of ["IMActivityEnable", "isPushSwitchGiftsCallback"]) {
+            if (k in cc && cc[k] !== false) { cc[k] = false; changed = true; }
+        }
+    }
+
+    if (s.path.endsWith(QUICK_SCREEN_PATH)) { obj.resultbody = {}; return JSON.stringify(obj); }
 
     if (s.path === ASSEMBLE_PATH) {
         for (const k of ["activityMessageList"]) {
