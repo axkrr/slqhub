@@ -6,7 +6,8 @@
 */
 
 const TRACKERS = [
-    /^(logapi-ios|apm-ios)\.zhipin\.com$/
+    /^(logapi-ios|apm-ios)\.zhipin\.com$/,
+    /^sofire\.baidu\.com$/
 ];
 
 function splitUrl(url) {
