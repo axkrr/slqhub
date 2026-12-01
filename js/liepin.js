@@ -7,8 +7,23 @@
 
 const ENDPOINTS = [
     { path: "/api/com.liepin.cbp.baizhong.op.v2-show-4app", field: "data", value: "auto" },
+    { path: "/api/com.liepin.cbp.baizhong.op.v2-show-4pc", field: "data", value: "auto" },
     { path: "/api/com.liepin.pupa.home.recruitment-anti-fraud-popup", field: "data", value: "auto" },
-    { path: "/api/com.liepin.cresume.behavior-expect.guide-popup", field: "data", value: "auto" }
+    { path: "/api/com.liepin.cresume.behavior-expect.guide-popup", field: "data", value: "auto" },
+    { path: "/api/com.liepin.cbff.mine.home-page", field: "data.goldCardBanner", value: null },
+    { path: "/api/com.liepin.cbff.mine.home-page", field: "data.userNameBanner", value: null },
+    { path: "/api/com.liepin.cbff.mine.home-page", field: "data.userCardRight", value: null },
+    { path: "/api/com.liepin.cbff.mine.home-page", field: "data.jobMust", value: null },
+    { path: "/api/com.liepin.cbff.mine.home-page", field: "data.careerAccelerator", value: null },
+    { path: "/api/com.liepin.cbff.mine.home-page", field: "data.bottomConfig2", value: [] }
+];
+
+// 只关营销项，业务通知保留
+const PROMO_SWITCHES = [
+    "tw_userc_job_notice_flag",
+    "tw_userc_activities_notice_flag",
+    "tw_userc_broadcast_notice_flag",
+    "tw_userc_job_want_notice_flag"
 ];
 
 const TRACKERS = [
@@ -46,6 +61,7 @@ function locate(root, dotted) {
 
 function shape(original, value) {
     if (value === null) return null;
+    if (Array.isArray(value)) return [];
     if (Array.isArray(original)) return [];
     if (original && typeof original === "object") return {};
     return null;
@@ -55,20 +71,43 @@ function purify(url, body) {
     const s = splitUrl(url);
     if (!s || !HOSTS.includes(s.host)) return null;
 
-    const ep = ENDPOINTS.find((x) => x.path === s.path);
-    if (!ep) return null;
-
     const obj = parse(body);
     if (!obj) return null;
 
-    const loc = locate(obj, ep.field);
-    if (!loc) return null;
+    let changed = false;
+    for (const ep of ENDPOINTS) {
+        if (ep.path !== s.path) continue;
+        const loc = locate(obj, ep.field);
+        if (!loc) continue;
+        const next = shape(loc.parent[loc.key], ep.value);
+        if (next === loc.parent[loc.key]) continue;
+        loc.parent[loc.key] = next;
+        changed = true;
+    }
+    return changed ? JSON.stringify(obj) : null;
+}
 
-    const next = shape(loc.parent[loc.key], ep.value);
-    if (next === loc.parent[loc.key]) return null;
+function closePushSetting(url, body) {
+    if (!/usercx\.user\.v2\.set-push-setting/.test(url)) return null;
 
-    loc.parent[loc.key] = next;
-    return JSON.stringify(obj);
+    const obj = parse(body);
+    if (!obj || !obj.data) return null;
+
+    const mods = obj.data.userModuleSettingVoList;
+    if (!Array.isArray(mods)) return null;
+
+    let changed = false;
+    for (const m of mods) {
+        const list = m && m.pushSwitchVoList;
+        if (!Array.isArray(list)) continue;
+        for (const sw of list) {
+            if (sw && PROMO_SWITCHES.includes(sw.switchKey) && sw.switchStatus !== false) {
+                sw.switchStatus = false;
+                changed = true;
+            }
+        }
+    }
+    return changed ? JSON.stringify(obj) : null;
 }
 
 (function main() {
@@ -82,6 +121,8 @@ function purify(url, body) {
                 $done({ response: { status: 204, headers: { "Content-Length": "0" }, body: "" } });
                 return;
             }
+            const req = closePushSetting($request.url, $request.body);
+            if (req) { $done({ body: req }); return; }
             $done({});
             return;
         }
@@ -95,5 +136,5 @@ function purify(url, body) {
 })();
 
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = { purify, ENDPOINTS };
+    module.exports = { purify, closePushSetting, ENDPOINTS, PROMO_SWITCHES };
 }
