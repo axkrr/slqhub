@@ -6,9 +6,13 @@
 #!update=2026-12-01
 
 [Script]
-job51_pure = type=http-response,pattern=^https?:\/\/(cupid|appapi)\.51jobapp\.com\/(api\/market\/(get_launch\.php|adtrace\.php)|launch-hub\/open\/noauth\/(popUp\/(getHomePagePopUp|checkPopUpCondition)|bcop\/getPreloadPageUrls)|open\/operation\/get\/(latest\/)?banner-list|open\/51job-activities\/secJob\/queryTempPromoteV2)(?:\?|$),requires-body=1,max-size=1048576,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
+job51_pure = type=http-response,pattern=^https?:\/\/(cupid|appapi)\.51jobapp\.com\/(api\/market\/(get_launch\.php|adtrace\.php)|launch-hub\/open\/noauth\/(popUp\/(getHomePagePopUp|checkPopUpCondition)|bcop\/getPreloadPageUrls)|open\/operation\/get\/(latest\/)?banner-list|open\/51job-activities\/secJob\/queryTempPromoteV2|open\/tab\/good-job\/modules)(?:\?|$),requires-body=1,max-size=2097152,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
 
-job51_assistant = type=http-response,pattern=^https?:\/\/(cupid|appapi)\.51jobapp\.com\/open\/user-push\/assistant\/im-page\/query(?:\?|$),requires-body=1,max-size=1048576,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
+job51_card = type=http-response,pattern=^https?:\/\/(cupid|appapi)\.51jobapp\.com\/open\/new-second-tab\/card-list(?:\?|$),requires-body=1,max-size=4194304,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
+
+job51_dynamic = type=http-response,pattern=^https?:\/\/(cupid|appapi)\.51jobapp\.com\/open\/noauth\/recommend\/job-tab-dynamic(?:\?|$),requires-body=1,max-size=4194304,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
+
+job51_assistant = type=http-response,pattern=^https?:\/\/(cupid|appapi)\.51jobapp\.com\/open\/user-push\/assistant\/(im-page\/query|queryAssembleList)(?:\?|$),requires-body=1,max-size=1048576,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
 
 job51_push = type=http-request,pattern=^https?:\/\/(cupid|appapi)\.51jobapp\.com\/open\/(noauth\/user-setting|hr\/setting)\/push\/switch(?:\?|$),script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
 
