@@ -1,7 +1,9 @@
 #!name=Baidu WAP to PC
 #!desc=百度网盘移动端分享链接为桌面版让LinkSwift生效
-#!system=ios
-#!date=2026-10-24
+#!category=redirect
+#!author=@axkrr
+#!icon=
+#!update=2026-10-24
 
 [Header]
 ^https?://pan\.baidu\.com/ request-header User-Agent Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36
