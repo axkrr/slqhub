@@ -1,7 +1,7 @@
 /**
  * @name yjs
  * @desc 应届生求职净化
- * @author axkrr
+ * @author @axkrr
  * @update 2026-11-10
 */
 var CFG = {
