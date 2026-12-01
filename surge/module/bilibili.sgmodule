@@ -1,7 +1,7 @@
 #!name=哔哩哔哩ck
 #!desc=cookie获取
-#!author=MartinsKin
 #!category=cookie
+#!author=@MartinsKin
 #!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/blbl.png
 #!update=2025-05-15
 #!arguments=script_QrCode:B站Cookie(扫码),script_APP:B站Cookie(APP)
