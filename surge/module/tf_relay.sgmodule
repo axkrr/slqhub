@@ -1,6 +1,6 @@
 #!name=TestFlight Relay
 #!desc=Request脚本中转、多账号索引合并和详情缓存；需将relay.js放到配置可解析的路径
-#!category=script
+#!category=enhance
 #!author=@小白脸,@axkrr
 #!icon=airplane
 #!update=2026-12-01
