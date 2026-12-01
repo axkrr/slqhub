@@ -2,7 +2,7 @@
 #!desc=Request脚本中转、多账号索引合并和详情缓存；需将relay.js放到配置可解析的路径
 #!category=enhance
 #!author=@小白脸,@axkrr
-#!icon=airplane
+#!icon=https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/testflight(2).png
 #!update=2026-12-01
 
 [Script]
