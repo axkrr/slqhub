@@ -20,7 +20,6 @@
  * AGENTROUTER_ACCOUNT  = 邮箱#密码
  * AGENTROUTER_ACCOUNTS = [{"name":"甲","account":"a@x.com#pwdA"}]
  * AGENTROUTER_BASE_URL = https://agentrouter.org
- * AGENTROUTER_POLICY   = 可选；QX 策略 / Surge 策略 / Loon 节点或策略组
  * AGENTROUTER_TIMEOUT  = 可选；单次请求超时秒数，默认 20
  * AGENTROUTER_VERIFY_LOG = 可选；true/false，默认 true
  * 可用同目录 agentrouter.boxjs.json 将以上变量导入 BoxJS 图形化管理。
@@ -51,7 +50,6 @@ const CONFIG = {
     // 兼容：{ name: "账号2", email: "b@example.com", password: "password" },
   ],
   baseUrl: "https://agentrouter.org",
-  policy: "", // 留空则按当前分流规则；
   timeoutSeconds: 20,
   verifyLog: true,
 };
@@ -115,17 +113,17 @@ function log(message) {
   console.log("[" + formatTime() + "] " + message);
 }
 
-function notify(title, content) {
+function notify(title, subtitle, content) {
   try {
     if (typeof $notify === "function") {
-      $notify(title, "", content);
+      $notify(title, subtitle, content);
     } else if (
       typeof $notification !== "undefined" &&
       typeof $notification.post === "function"
     ) {
-      $notification.post(title, "", content);
+      $notification.post(title, subtitle, content);
     } else {
-      log("[通知] " + title + "\n" + content);
+      log("[通知] " + title + " " + subtitle + "\n" + content);
     }
   } catch (error) {
     log("通知发送失败（不影响签到）: " + errorMessage(error));
@@ -269,7 +267,6 @@ function collectAccounts() {
 
 function getRuntimeConfig() {
   const storedBaseUrl = trimString(readPersistent("AGENTROUTER_BASE_URL"));
-  const storedPolicy = trimString(readPersistent("AGENTROUTER_POLICY"));
   const storedTimeout = trimString(readPersistent("AGENTROUTER_TIMEOUT"));
   const storedVerifyLog = readPersistent("AGENTROUTER_VERIFY_LOG");
   const timeout = Number(storedTimeout || CONFIG.timeoutSeconds);
@@ -278,7 +275,6 @@ function getRuntimeConfig() {
       /\/+$/,
       ""
     ),
-    policy: storedPolicy || trimString(CONFIG.policy),
     timeoutSeconds: Number.isFinite(timeout) && timeout > 0 ? timeout : 20,
     verifyLog: parseBoolean(storedVerifyLog, CONFIG.verifyLog !== false),
   };
@@ -291,7 +287,6 @@ function applyNetworkOptions(request, runtime) {
       "skip-cert-verify": false,
       "auto-cookie": false,
     };
-    if (runtime.policy) request.opts.policy = runtime.policy;
     return request;
   }
 
@@ -303,12 +298,10 @@ function applyNetworkOptions(request, runtime) {
   if (isLoon()) {
     // Loon 的 timeout 单位是毫秒。
     request.timeout = runtime.timeoutSeconds * 1000;
-    if (runtime.policy) request.node = runtime.policy;
   } else {
     // Surge（以及大多数兼容 $httpClient 的工具）的单位是秒。
     request.timeout = runtime.timeoutSeconds;
     request["full-header-mode"] = true;
-    if (runtime.policy) request.policy = runtime.policy;
   }
   return request;
 }
@@ -463,8 +456,6 @@ function rawRequest(options, runtime) {
 
 function request(options, runtime) {
   const configured = applyNetworkOptions(options, runtime);
-  // 策略确认失效后不再带
-  if (runtime.policyBroken) delete configured.policy;
   return new Promise(function (resolve, reject) {
     let settled = false;
     const timer = setTimeout(function () {
@@ -476,26 +467,6 @@ function request(options, runtime) {
     rawRequest(configured, runtime).then(
       function (response) {
         if (settled) return;
-        // 策略名不可用时返回空响应，去掉后重试一次
-        const empty = !(response.body || "").trim();
-        if (configured.policy && empty && response.status >= 400) {
-            runtime.policyBroken = true;
-            log("提示：策略 " + configured.policy + " 走不通，已改用默认分流");
-            const retry = Object.assign({}, configured);
-            delete retry.policy;
-            rawRequest(retry, runtime).then(function (again) {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
-                resolve(again);
-            }, function (error) {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
-                reject(error);
-            });
-            return;
-        }
         settled = true;
         clearTimeout(timer);
         resolve(response);
@@ -875,75 +846,68 @@ async function passwordLogin(account, runtime) {
   if (checkedIn && runtime.verifyLog) {
     const verification = await verifyCheckin(runtime, data.id, cookieHeader, 300, 1);
     if (verification.level === "new" || verification.level === "today") {
-      message = "签到成功，日志已确认（" + verification.detail + "）";
+      message = "签到成功，日志已确认";
     } else {
-      message = "登录成功且服务端返回已签到，但日志未确认: " + verification.detail;
+      message = "已签到，日志待确认";
       if (!cookieHeader) message += "；登录响应中未读取到 Set-Cookie";
     }
   } else if (checkedIn) {
-    message = "签到成功（已关闭日志核验）";
+    message = "签到成功";
   } else {
-    message = "登录成功，但 checked_in=false（可能今日额度已发或接口变化）";
+    message = "今日额度已发";
   }
 
   if (quotaResult.warning) {
-    message += "；" + quotaResult.warning;
-    if (quotaDetails.source === "login-fallback") message += "，当前额度来自登录响应后备值";
+    log("额度告警: " + quotaResult.warning);
   }
 
   return makeResult(name, "success", message, username, quotaDetails);
 }
 
+function firstLine(message) {
+  const text = String(message || "").replace(/[\r\n]+/g, " ").trim();
+  const cut = text.indexOf("；");
+  return cut === -1 ? text : text.slice(0, cut);
+}
+
 function buildSummary(results) {
-  const accountBlocks = results
-    .map(function (result) {
-      const icon = result.status === "fail" ? "❌" : result.status === "already" ? "🟡" : "✅";
-      return (
-        icon +
-        " " +
-        result.name +
-        "\n" +
-        result.message +
-        "\n剩余额度: " +
-        moneyText(result.quota) +
-        "｜已用: " +
-        moneyText(result.usedQuota) +
-        "｜总额度: " +
-        moneyText(result.totalQuota)
+  const blocks = results.map(function (result) {
+    const icon = result.status === "fail" ? "❌" : result.status === "already" ? "🟡" : "✅";
+    const lines = [icon + " " + result.name + ": " + firstLine(result.message)];
+    if (finiteNumber(result.totalQuota) !== null) {
+      lines.push(
+        "剩余 " + moneyText(result.quota) +
+        " / 已用 " + moneyText(result.usedQuota) +
+        " / 总额 " + moneyText(result.totalQuota)
       );
-    })
-    .join("\n\n");
+    }
+    return lines.join("\n");
+  });
+
+  const joined = blocks.join("\n\n");
+  if (results.length === 1) return blocks[0];
 
   const known = results.filter(function (result) {
     return finiteNumber(result.totalQuota) !== null;
   });
-  if (!known.length) return accountBlocks;
+  if (!known.length) return joined;
 
   const totals = known.reduce(
     function (sum, result) {
-      const remaining = finiteNumber(result.quota);
-      const used = finiteNumber(result.usedQuota);
-      const total = finiteNumber(result.totalQuota);
-      if (remaining !== null) sum.remaining += remaining;
-      else sum.remainingKnown = false;
-      if (used !== null) sum.used += used;
-      else sum.usedKnown = false;
-      if (total !== null) sum.total += total;
+      sum.remaining += finiteNumber(result.quota) || 0;
+      sum.used += finiteNumber(result.usedQuota) || 0;
+      sum.total += finiteNumber(result.totalQuota) || 0;
       return sum;
     },
-    { remaining: 0, used: 0, total: 0, remainingKnown: true, usedKnown: true }
+    { remaining: 0, used: 0, total: 0 }
   );
 
   return (
-    accountBlocks +
-    "\n\n📊 " +
-    known.length +
-    " 个账号合计\n剩余额度: " +
-    (totals.remainingKnown ? moneyText(totals.remaining) : "部分未知") +
-    "｜已用: " +
-    (totals.usedKnown ? moneyText(totals.used) : "部分未知") +
-    "｜总额度: " +
-    moneyText(totals.total)
+    joined +
+    "\n\n合计" + known.length + "个账号\n剩余 " +
+    moneyText(totals.remaining) +
+    " / 已用 " + moneyText(totals.used) +
+    " / 总额 " + moneyText(totals.total)
   );
 }
 
@@ -952,7 +916,7 @@ async function main() {
   const runtime = getRuntimeConfig();
   const accounts = collectAccounts();
   if (!accounts.length) {
-    notify("[AgentRouter] 签到失败", "未检测到有效账号配置");
+    notify("AgentRouter", "签到失败", "未检测到有效账号配置");
     return;
   }
 
@@ -964,16 +928,16 @@ async function main() {
   const failures = results.filter(function (result) {
     return result.status === "fail";
   }).length;
-  const title = failures
-    ? "[AgentRouter] 签到完成（失败 " + failures + "/" + results.length + "）"
-    : "[AgentRouter] 签到成功（" + results.length + " 个账号）";
-  notify(title, buildSummary(results));
+  const subtitle = failures
+    ? "失败 " + failures + "/" + results.length
+    : "签到成功";
+  notify("AgentRouter", subtitle, buildSummary(results));
 }
 
 main()
   .catch(function (error) {
     const message = "脚本异常: " + errorMessage(error);
     log(message);
-    notify("[AgentRouter] 签到失败", message);
+    notify("AgentRouter", "签到失败", message);
   })
   .finally(finish);
