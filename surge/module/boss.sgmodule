@@ -9,7 +9,7 @@
 URL-REGEX,^https?://api-ios\.zhipin\.com/api/zpCommon/user/startupAd,REJECT
 
 [Script]
-boss_log = type=http-request,pattern=^https?:\/\/(logapi-ios|apm-ios)\.zhipin\.com\/(api\/zpCommon\/(common|batch)\/statistic|api\/zpCommon\/log\/collector|api\/zpApm\/)(?:\?|$),requires-body=0,script-path=boss_pure.js
+boss_log = type=http-request,pattern=^https?:\/\/(logapi-ios|apm-ios)\.zhipin\.com\/(api\/zpCommon\/(common|batch)\/statistic|api\/zpCommon\/log\/collector|api\/zpApm\/)(?:\?|$),requires-body=0,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/boss.js
 
 [MITM]
 hostname = %APPEND% logapi-ios.zhipin.com, apm-ios.zhipin.com
