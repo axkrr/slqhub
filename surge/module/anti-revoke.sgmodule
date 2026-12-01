@@ -1,7 +1,7 @@
 #!name=apple证书屏蔽验证
 #!desc=精准屏蔽p12证书验证
-#!author=Salem
 #!category=tools
+#!author=@Salem
 #!icon=https://cdn.jsdelivr.net/gh/salem-2007/apple-cert-block@main/icon.png
 #!update=2026-05-26
 
