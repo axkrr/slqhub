@@ -4,10 +4,69 @@
   "author": "@axkrr",
   "icon": "https://raw.githubusercontent.com/axkrr/slqhub/main/icon/avatar.png",
   "repo": "https://github.com/axkrr/slqhub",
-  "desc": "一卡通余额查询、Dilkan会员凭证",
+  "desc": "一卡通余额查询、Dilkan会员凭证、AgentRouter签到",
   "raw": "https://raw.githubusercontent.com/axkrr/slqhub/main/boxjs/axkrr.json",
-  "date": "更新日期：2026-11-27",
+  "date": "更新日期：2026-12-01",
   "apps": [
+    {
+      "id": "agentrouter",
+      "name": "AgentRouter签到",
+      "keys": [
+        "AGENTROUTER_ACCOUNT",
+        "AGENTROUTER_ACCOUNTS",
+        "AGENTROUTER_BASE_URL",
+        "AGENTROUTER_TIMEOUT",
+        "AGENTROUTER_VERIFY_LOG"
+      ],
+      "settings": [
+        {
+          "id": "AGENTROUTER_ACCOUNT",
+          "name": "单账号",
+          "type": "textarea",
+          "val": "",
+          "placeholder": "邮箱#密码",
+          "autoGrow": true,
+          "rows": 2,
+          "desc": "邮箱#密码"
+        },
+        {
+          "id": "AGENTROUTER_ACCOUNTS",
+          "name": "多账号",
+          "type": "textarea",
+          "val": "[]",
+          "placeholder": "[{\"name\":\"甲\",\"account\":\"a@example.com#密码\"}]",
+          "autoGrow": true,
+          "rows": 7,
+          "desc": "JSON数组，优先于单账号"
+        },
+        {
+          "id": "AGENTROUTER_BASE_URL",
+          "name": "服务地址",
+          "type": "text",
+          "val": "https://agentrouter.org",
+          "desc": "一般无需修改"
+        },
+        {
+          "id": "AGENTROUTER_TIMEOUT",
+          "name": "超时",
+          "type": "number",
+          "val": 20,
+          "desc": "秒"
+        },
+        {
+          "id": "AGENTROUTER_VERIFY_LOG",
+          "name": "核验日志",
+          "type": "boolean",
+          "val": true,
+          "desc": "读取个人日志确认签到"
+        }
+      ],
+      "icons": [
+        "https://raw.githubusercontent.com/axkrr/slqhub/main/icon/newapi.png"
+      ],
+      "author": "@ddgksf2013,@axkrr",
+      "repo": "https://github.com/axkrr/slqhub"
+    },
     {
       "id": "CQU.CardBalance",
       "name": "一卡通余额",
