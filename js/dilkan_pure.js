@@ -225,7 +225,7 @@ function clean(node, depth) {
 }
 
 // 上报拦截
-var BLOCK_RE = /^https?:\/\/(?:[a-z0-9-]+\.)?(?:umeng\.com|jpush\.cn|oceanengine\.com|bdurl\.net)\//;
+var BLOCK_RE = /^https?:\/\/(?:[a-z0-9-]+\.)?(?:umeng\.com|jpush\.cn|oceanengine\.com)\//;
 var reqUrl = (typeof $request !== "undefined" && $request && $request.url) || "";
 
 function handle() {
