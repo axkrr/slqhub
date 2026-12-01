@@ -1,7 +1,7 @@
 #!name=一卡通token
 #!desc=今日校园-服务-一卡通-余额;有效期约70天
 #!category=cookie
-#!author=axkrr
+#!author=@axkrr
 #!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/card.png
 #!update=2026-06-24
 # boxjs订阅链接:https://raw.githubusercontent.com/axkrr/slqhub/main/axkrr.json
