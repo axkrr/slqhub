@@ -1,0 +1,20 @@
+#!name=猎聘
+#!desc=应用净化
+#!category=adblock
+#!author=@axkrr
+#!icon=
+#!update=2026-12-01
+
+[Rule]
+DOMAIN-SUFFIX,dig.bdurl.net,REJECT
+DOMAIN-SUFFIX,mi.gdt.qq.com,REJECT
+
+[Script]
+liepin_pure = type=http-response,pattern=^https?:\/\/api-(ac|wanda)\.liepin\.com\/api\/com\.liepin\.(cbp\.baizhong\.op\.v2-show-4app|pupa\.home\.recruitment-anti-fraud-popup|cresume\.behavior-expect\.guide-popup)(?:\?|$),requires-body=1,max-size=1048576,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/liepin.js
+
+liepin_adlog = type=http-request,pattern=^https?:\/\/analytics\.oceanengine\.com\/,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/liepin.js
+
+liepin_apm = type=http-request,pattern=^https?:\/\/(apmplus\.volces\.com|statistic\.liepin\.com)\/,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/liepin.js
+
+[MITM]
+hostname = %APPEND% api-ac.liepin.com, api-wanda.liepin.com, analytics.oceanengine.com, apmplus.volces.com, statistic.liepin.com
