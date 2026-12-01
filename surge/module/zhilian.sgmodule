@@ -1,0 +1,18 @@
+#!name=智联招聘
+#!desc=应用净化
+#!category=adblock
+#!author=@axkrr
+#!icon=
+#!update=2026-12-01
+
+[Script]
+zhilian_pure = type=http-response,pattern=^https?:\/\/cgate\.zhaopin\.(com|cn)\/(operation\/ad\/(bidMainPage|bannerBid|bidAdvertisingInformation|getAdRecommend|getAds|getAdSpaceDeliveryInfo)|adSlot\/(getAdvertisement|listPopup)|operation-ad-slot\/getAdvertisement|ad\/adConfigs)(?:\?|$),requires-body=1,max-size=1048576,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/zhilian.js
+
+zhilian_notify = type=http-response,pattern=^https?:\/\/cgate\.zhaopin\.(com|cn)\/feedback\/notify\/listNotify(?:\?|$),requires-body=1,max-size=1048576,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/zhilian.js
+
+zhilian_push = type=http-request,pattern=^https?:\/\/cgate\.zhaopin\.(com|cn)\/(msgPush\/register\/registerAppClient|cother\/moreV2\/saveAppPushStatus)(?:\?|$),script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/zhilian.js
+
+zhilian_log = type=http-request,pattern=^https?:\/\/(cnlogs\.umeng\.com|cnlogs\.umengcloud\.com|resolve\.umeng\.com|utoken\.umeng\.com|c-gtc\.getui\.net|c-hzgt2\.getui\.com|sdk-open-phone\.getui\.com|pro\.bugly\.qq\.com)\/,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/zhilian.js
+
+[MITM]
+hostname = %APPEND% cgate.zhaopin.com, cnlogs.umeng.com, cnlogs.umengcloud.com, resolve.umeng.com, utoken.umeng.com, c-gtc.getui.net, c-hzgt2.getui.com, sdk-open-phone.getui.com, pro.bugly.qq.com
