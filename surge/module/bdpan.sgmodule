@@ -2,7 +2,7 @@
 #!desc=百度网盘移动端分享链接为桌面版让LinkSwift生效
 #!category=redirect
 #!author=@axkrr
-#!icon=
+#!icon=https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/baidunetdisk.png
 #!update=2026-10-24
 
 [Header]
