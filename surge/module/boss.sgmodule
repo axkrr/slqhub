@@ -1,0 +1,15 @@
+#!name=BOSS直聘
+#!desc=应用净化
+#!category=adblock
+#!author=@axkrr
+#!icon=
+#!update=2026-12-01
+
+[Rule]
+URL-REGEX,^https?://api-ios\.zhipin\.com/api/zpCommon/user/startupAd,REJECT
+
+[Script]
+boss_log = type=http-request,pattern=^https?:\/\/(logapi-ios|apm-ios)\.zhipin\.com\/(api\/zpCommon\/(common|batch)\/statistic|api\/zpCommon\/log\/collector|api\/zpApm\/)(?:\?|$),requires-body=0,script-path=boss_pure.js
+
+[MITM]
+hostname = %APPEND% logapi-ios.zhipin.com, apm-ios.zhipin.com
