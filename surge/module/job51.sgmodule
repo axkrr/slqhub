@@ -1,0 +1,18 @@
+#!name=前程无忧
+#!desc=应用净化
+#!category=adblock
+#!author=@axkrr
+#!icon=
+#!update=2026-12-01
+
+[Script]
+job51_pure = type=http-response,pattern=^https?:\/\/(cupid|appapi)\.51jobapp\.com\/(api\/market\/(get_launch\.php|adtrace\.php)|launch-hub\/open\/noauth\/(popUp\/(getHomePagePopUp|checkPopUpCondition)|bcop\/getPreloadPageUrls)|open\/operation\/get\/(latest\/)?banner-list|open\/51job-activities\/secJob\/queryTempPromoteV2)(?:\?|$),requires-body=1,max-size=1048576,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
+
+job51_assistant = type=http-response,pattern=^https?:\/\/(cupid|appapi)\.51jobapp\.com\/open\/user-push\/assistant\/im-page\/query(?:\?|$),requires-body=1,max-size=1048576,timeout=15,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
+
+job51_push = type=http-request,pattern=^https?:\/\/(cupid|appapi)\.51jobapp\.com\/open\/(noauth\/user-setting|hr\/setting)\/push\/switch(?:\?|$),script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
+
+job51_log = type=http-request,pattern=^https?:\/\/(scdata\.51job\.com|scdata\.51jobapp\.com|c-gtc\.getui\.net|c-hzgt2\.getui\.com|sdk-open-phone\.getui\.com)\/,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/job51.js
+
+[MITM]
+hostname = %APPEND% cupid.51jobapp.com, appapi.51jobapp.com, scdata.51job.com, scdata.51jobapp.com, c-gtc.getui.net, c-hzgt2.getui.com, sdk-open-phone.getui.com
