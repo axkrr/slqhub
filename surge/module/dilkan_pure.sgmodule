@@ -5,9 +5,13 @@
 #!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/dilkan.png
 #!update=2026-11-28
 
+[Rule]
+DOMAIN-SUFFIX,dig.bdurl.net,REJECT
+DOMAIN-SUFFIX,bdurl.net,REJECT
+
 [Script]
 dilkan_clean = type=http-response,pattern=dilkan/ios/,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/dilkan_pure.js,requires-body=1,max-size=4194304
-dilkan_block = type=http-request,pattern=umeng\.com|jpush\.cn|oceanengine\.com|bdurl\.net,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/dilkan_pure.js,max-size=65536
+dilkan_block = type=http-request,pattern=umeng\.com|jpush\.cn|oceanengine\.com,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/dilkan_pure.js,max-size=65536
 
 [MITM]
-hostname = %APPEND% api.dilkan.com.cn, api.ulunix.cn, *.umeng.com, *.jpush.cn, analytics.oceanengine.com, dig.bdurl.net
+hostname = %APPEND% api.dilkan.com.cn, api.ulunix.cn, *.umeng.com, *.jpush.cn, analytics.oceanengine.com
