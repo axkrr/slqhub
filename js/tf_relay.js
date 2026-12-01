@@ -12,8 +12,11 @@ const __ctx = () => globalThis.__tfCtx;
 const __out = h => {
   const o = {};
   if (!h) return o;
-  if (typeof h.forEach === "function") h.forEach((v, k) => { o[k] = v; });
-  else for (const k of Object.keys(h)) o[k] = h[k];
+  if (typeof h.forEach === "function") { h.forEach((v, k) => { o[k] = v; }); return o; }
+  // Egern的Headers文档只保证get/getAll/has/set/append/delete，没有forEach时逐键取。
+  if (typeof h.entries === "function") { for (const [k, v] of h.entries()) o[k] = v; return o; }
+  if (typeof h.keys === "function") { for (const k of h.keys()) o[k] = typeof h.get === "function" ? h.get(k) : h[k]; return o; }
+  for (const k of Object.keys(h)) o[k] = h[k];
   return o;
 };
 
@@ -80,7 +83,17 @@ export default async function (ctx) {
 
   const req = ctx.request;
   const inRequest = !!req;
-  globalThis.$request = inRequest ? { url: req.url, method: req.method, headers: __out(req.headers), body: req.body } : undefined;
+  // Egern的ctx.request.body是ReadableStream，原脚本按字符串用；这里一次性读成字符串。
+  let reqBody;
+  if (inRequest) {
+    if (!req.body) reqBody = "";
+    else if (typeof req.body === "string") reqBody = req.body;
+    else {
+      try { reqBody = await req.text(); } catch { reqBody = undefined; }
+    }
+  }
+  const reqMethod = inRequest ? String(req.method || "GET").toUpperCase() : "";
+  globalThis.$request = inRequest ? { url: req.url, method: reqMethod, headers: __out(req.headers), body: reqBody } : undefined;
 
   const arg = ctx.env?.ARGUMENT ?? ctx.env?.argument ?? "";
   globalThis.__tfArgument = arg || "";
@@ -105,7 +118,7 @@ export default async function (ctx) {
 
   const headers = __out(res.headers);
   // HEAD不能带响应体，否则上游长度与实际不符。
-  const body = req.method === "HEAD" ? undefined : (res.body ?? "");
+  const body = reqMethod === "HEAD" ? undefined : (res.body ?? "");
   return ctx.respond({ status: res.status, headers, body });
 }
 
