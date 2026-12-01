@@ -42,18 +42,21 @@ Object.defineProperty(globalThis, "$argument", {
   configurable: true,
 });
 
-// Surge的redirects:false对应Egern的manual。
+// Egern没有http.fetch，只能按方法调用。
+// redirects:false对应manual，cookies:false对应omit。
 const __send = method => (opt, cb) => {
   const { url, headers, body, timeout } = opt;
-  __ctx().http
-    .fetch(url, {
-      method,
-      headers: __out(headers),
-      body,
-      timeout,
-      redirect: opt["auto-redirect"] === false ? "manual" : "follow",
-      credentials: opt["auto-cookie"] === false ? "omit" : "include",
-    })
+  const fn = __ctx().http[method.toLowerCase()];
+  const opts = {
+    headers: __out(headers),
+    body,
+    timeout,
+    redirect: opt["auto-redirect"] === false ? "manual" : "follow",
+    credentials: opt["auto-cookie"] === false ? "omit" : "include",
+  };
+  if (body === undefined) delete opts.body;
+  Promise.resolve()
+    .then(() => fn(url, opts))
     .then(async r => cb(null, { status: r.status, headers: __out(r.headers) }, await r.text()))
     .catch(e => cb(e?.message || String(e), null, null));
 };
@@ -90,7 +93,7 @@ export default async function (ctx) {
 
   const run = (async () => { await __tfMain.call(bound); })().catch(() => {});
 
-  const timer = new Promise(r => setTimeout(() => r("TIMEOUT"), 60000));
+  const timer = new Promise(r => setTimeout(() => r("TIMEOUT"), 55000));
   const winner = await Promise.race([wait, timer]);
   if (winner === "TIMEOUT") return ctx.abort();
   await run.catch(() => {});
@@ -109,7 +112,7 @@ export default async function (ctx) {
 // ===== 平台适配层：请求 / 永久存储 / 结束执行 =====
 // 平台差异集中在此，不放账号、签名或缓存策略。
 const IS_SURGE = !!globalThis.$environment?.["surge-version"];
-/** 通用HTTP：按API能力选择一次适配器；业务超时统一为秒。 */
+/** 通用 HTTP：按 API 能力选择一次适配器；业务超时统一为秒。 */
 const http = (() => {
   const useTask = typeof globalThis.$task?.fetch === "function";
   /** @type {(options:Object, complete:Function) => void} */
@@ -132,7 +135,7 @@ const http = (() => {
     /** @type {ReturnType<typeof setTimeout>} */
     const timer = setTimeout(() => reject(Object.assign(new Error("HTTP timeout"), { code: "HTTP_TIMEOUT" })), seconds * 1000)
     try {
-      // 业务层统一秒制；只有Surge原生请求使用秒，其他平台使用毫秒。
+      // 业务层统一秒制；只有 Surge 原生请求使用秒，其他平台使用毫秒。
       send({ ...op, method, timeout: IS_SURGE ? seconds : seconds * 1000 }, response => {
         if (response.error) return reject(response.error)
         resolve({ status: response.status ?? response.statusCode, headers: response.headers || {}, body: response.body ?? "" })
@@ -203,7 +206,7 @@ const STORAGE_KEYS = {
   details: "tf.details",
   tasks: "tf.tasks",
 };
-// 常量与类型：仅四个固定集合；revision不是锁，跨实例无原子保证。
+// 常量与类型：仅四个固定集合；revision 不是锁，跨实例无原子保证。
 /** @type {Record<string,string>} */
 const COLLECTION_BY_KIND = {
   context: STORAGE_KEYS.accounts,
@@ -229,8 +232,8 @@ const POLICY = "v8-single-trigger-official-detail-order";
 /** @typedef {Record<string, any>} RequestContext */
 
 // ===== 工具函数区 =====
-// 仅记录catch错误，不记录认证材料或正文。
-/** 只输出脱敏错误摘要，不展开response、headers或正文。 @param {*} error */
+// 仅记录 catch 错误，不记录认证材料或正文。
+/** 只输出脱敏错误摘要，不展开 response、headers 或正文。 @param {*} error */
 const logError = error =>
   console.log(
     "[TF-Relay] catch " +
@@ -242,7 +245,7 @@ const logError = error =>
         )
         .slice(0, 500)
   );
-// 基础工具：精确DSID、纯JS摘要与兼容字段处理。
+// 基础工具：精确 DSID、纯 JS 摘要与兼容字段处理。
 /**
  * @param {*} value
  */
@@ -291,7 +294,7 @@ const clean = (headers, extra = []) => {
   }
   return result;
 };
-// 解析前识别字符串以外的整数，避免不安全整数ID先转成Number丢失精度。
+// 解析前识别字符串以外的整数，避免不安全整数 ID 先转成 Number 丢失精度。
 /**
  * @param {*} text
  */
@@ -322,7 +325,7 @@ const dsid = value => {
     throw new Error("DSID exceeds uint64");
   return decimal;
 };
-// 使用纯JS对UTF-8计算SHA-1，不依赖Node crypto、BigInt或JSON.rawJSON。
+// 使用纯 JS 对 UTF-8 计算 SHA-1，不依赖 Node crypto、BigInt 或 JSON.rawJSON。
 /** @param {string} text */
 const sha1 = text => {
   const bytes = [];
@@ -396,7 +399,7 @@ const jsonReply = (payload, status = 200) => ({
   headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   body: JSON.stringify(payload),
 });
-/** 本地业务错误采用客户端已验证的消息协议；整数码不是Apple官方码。
+/** 本地业务错误采用客户端已验证的消息协议；整数码不是 Apple 官方码。
  * @param {number} code @param {string} message @param {number} status
  */
 const businessErrorReply = (code, message, status) =>
@@ -405,7 +408,7 @@ const businessErrorReply = (code, message, status) =>
 const hasBusinessError = payload =>
   Array.isArray(payload?.messages) &&
   payload.messages.some(message => message?.messageType === "ERROR");
-/** 上游HTTP 200也可能是业务失败；必须保留其状态和原始正文。
+/** 上游 HTTP 200 也可能是业务失败；必须保留其状态和原始正文。
  * @param {*} reply
  */
 const requireOK = reply => {
@@ -444,8 +447,8 @@ const available = build =>
   !build.buildRemovalType &&
   Number(build.fileSize) > 0 &&
   (!build.expiration || Date.parse(build.expiration) > Date.now());
-/** 只按实际构建判断下架、过期；不按下载、安装或previouslyTested标记排除。
- * 共用于索引展示与本批详情筛选，多个账号先筛有效来源再按appId去重。
+/** 只按实际构建判断下架、过期；不按下载、安装或 previouslyTested 标记排除。
+ * 共用于索引展示与本批详情筛选，多个账号先筛有效来源再按 appId 去重。
  * @param {*} detail @returns {boolean}
  */
 const validDetail = detail =>
@@ -453,7 +456,7 @@ const validDetail = detail =>
   detail.previouslyTested !== true &&
   Array.isArray(detail.platforms) &&
   detail.platforms.some(platform => available(platform.build));
-/** 仅同官方etag的详情能作为已知状态；旧版本缓存不能排除变化条目。
+/** 仅同官方 etag 的详情能作为已知状态；旧版本缓存不能排除变化条目。
  * @param {*} cache @param {*} etag @returns {boolean}
  */
 const matchingDetail = (cache, etag) =>
@@ -606,7 +609,7 @@ const requestAuthentication = async (url, timeout = 20) => {
   return reply;
 };
 // ===== 实现代码区 =====
-// 账号摘要与请求、认证登记、目录diff、详情缓存及安装归属。
+// 账号摘要与请求、认证登记、目录 diff、详情缓存及安装归属。
 /** @param {RequestContext} req @param {*} ctx @param {boolean} session */
 const headersFor = (req, ctx, session) => {
   const headers = {
@@ -662,7 +665,7 @@ const send = async (
       payload = exactParse(reply.body);
     } catch (error) {
       logError(error);
-      /* 非JSON正文仍交具体接口处理。 */
+      /* 非 JSON 正文仍交具体接口处理。 */
     }
     if (hasBusinessError(payload))
       throw Object.assign(new Error("Upstream business failure"), {
@@ -695,7 +698,7 @@ const performRecovery = async (req, ctx) => {
   const rest = authMaterials(ctx);
   const encoded =
     '{"dsId":' + dsid(ctx.dsId) + "," + JSON.stringify(rest).slice(1);
-  // 会话恢复按客户端协议选择，不能套用当前业务接口的v数字。
+  // 会话恢复按客户端协议选择，不能套用当前业务接口的 v 数字。
   const response = await send(
     req,
     ctx,
@@ -794,7 +797,7 @@ const accountRoute = (accountId, suffix, version) =>
  */
 const handleAuthenticate = async req => {
   const { url, config } = req;
-  // 只复用同设备、精确DSID的真实认证结果；新入站材料仍要保存。
+  // 只复用同设备、精确 DSID 的真实认证结果；新入站材料仍要保存。
   try {
     const body = exactParse($request.body || "");
     const device = String(body.deviceVendorId || "");
@@ -836,7 +839,7 @@ const handleAuthenticate = async req => {
   }
   const response = await requestAuthentication(url, config.timeout || 20);
   if (response.status !== 200) return response;
-  // 账号登记尽力完成；校验失败、待处理条款、解析或存储失败均保留Apple原响应。
+  // 账号登记尽力完成；校验失败、待处理条款、解析或存储失败均保留 Apple 原响应。
   try {
     const requestBody = exactParse($request.body || "");
     const payload = clientResponse(req, "authenticate", response);
@@ -876,16 +879,16 @@ const handleAuthenticate = async req => {
     commitAccountContext(captured, importDeviceHeaders(device, $request.headers));
   } catch (error) {
     logError(error);
-    /* 登记失败仍返回Apple原响应。 */
+    /* 登记失败仍返回 Apple 原响应。 */
   }
   return response;
 };
 
-// ===== 目录：账号索引diff、详情补齐与合并快照 =====
+// ===== 目录：账号索引 diff、详情补齐与合并快照 =====
 /**
  * @param {RequestContext} req
  */
-/** GET专用刷新：按owner+DSID+App隔离，仅拉缺失或etag变化项；无etag每轮重取。
+/** GET 专用刷新：按 owner+DSID+App 隔离，仅拉缺失或 etag 变化项；无 etag 每轮重取。
  * @param {RequestContext} req @param {Object} indexes @returns {Promise<Object>}
  */
 const refreshAccountDetails = async (req, indexes) => {
@@ -901,7 +904,7 @@ const refreshAccountDetails = async (req, indexes) => {
         req.contexts[owner].dsId,
         id
       );
-      // 旧缓存未保留官方数组顺序时，补拉一次以建立顺序，之后正常复用etag。
+      // 旧缓存未保留官方数组顺序时，补拉一次以建立顺序，之后正常复用 etag。
       if (Array.isArray(indexes[owner].detailOrder) && matchingDetail(cached[logicalKey], indexes[owner].etags[id]))
         continue;
       if (!groups[owner]) groups[owner] = [];
@@ -911,7 +914,7 @@ const refreshAccountDetails = async (req, indexes) => {
   const updates = {};
   const refreshedOrder = [];
   const owners = Object.keys(groups);
-  // 每个账号的详情缺口一次请求，不人为按ID数量拆分。
+  // 每个账号的详情缺口一次请求，不人为按 ID 数量拆分。
   const batches = owners.map(owner => ({ owner, entries: groups[owner] }));
   for (let offset = 0; offset < batches.length; offset += DETAIL_CONCURRENCY) {
     const results = await Promise.all(
@@ -985,7 +988,7 @@ const handleIndex = async req => {
   let envelope = {};
   const catalogs = {};
   const upstreamIndexes = {};
-  // 每批最多五个账号并发；失败时也等待本批全部结束，避免$done后仍有工作。
+  // 每批最多五个账号并发；失败时也等待本批全部结束，避免 $done 后仍有工作。
   for (let offset = 0; offset < orderedOwners.length; offset += 5) {
     const results = await Promise.all(
       orderedOwners.slice(offset, offset + 5).map(async owner => {
@@ -1034,7 +1037,7 @@ const handleIndex = async req => {
             extraHeaders
           );
           if (response.status === 304 && !complete) {
-            // 缺完整原始目录时不能把304当空目录；只无条件重试一次。
+            // 缺完整原始目录时不能把 304 当空目录；只无条件重试一次。
             response = await business(
               req,
               ctx,
@@ -1049,7 +1052,7 @@ const handleIndex = async req => {
             ? clone(previous.envelope)
             : clientResponse(req, "apps", response);
           if (!Array.isArray(payload.data?.apps)) {
-            // 只记录类型，不输出账号ID、任意字段名或Apple响应正文。
+            // 只记录类型，不输出账号 ID、任意字段名或 Apple 响应正文。
             const type = value => value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
             throw Object.assign(new Error(
               "Index response missing apps array; version=" + req.version +
@@ -1084,7 +1087,7 @@ const handleIndex = async req => {
   const baselineIndexes = collection(STORAGE_KEYS.apps).records;
   const nextIndexes = {};
   const invalidations = [];
-  // 全部账号与ID验证完成后才失效缓存、提交索引；索引刷新不得与详情重叠。
+  // 全部账号与 ID 验证完成后才失效缓存、提交索引；索引刷新不得与详情重叠。
   for (const owner of orderedOwners) {
     const indexKey = accountRecordKey("account-index", owner);
     const previous = baselineIndexes[indexKey];
@@ -1194,7 +1197,7 @@ const handleIndex = async req => {
   });
   const freshIds = refreshedOrder.filter(item => selectedOwners[item.id] === item.owner).map(item => item.id);
   const previousOrder = (req.snapshot?.envelope?.data?.apps || []).map(item => String(item.appId));
-  // 更新批次按官方返回顺序前插，其余保留已有合并顺序；不用App ID或时间戳重排。
+  // 更新批次按官方返回顺序前插，其余保留已有合并顺序；不用 App ID 或时间戳重排。
   const orderedIds = [...new Set([...freshIds, ...changedIds, ...previousOrder, ...officialOrder])].filter(id => index[id]);
   const rows = orderedIds.map(id => index[id]);
   const accountVersions = {};
@@ -1220,7 +1223,7 @@ const handleIndex = async req => {
   if (!read(snapshotKey)) save(snapshotKey, snapshot);
   save(key("current", device, incomingOwner), snapshotId);
   pruneSnapshots();
-  // 客户端固定200单项触发；不交付单项etag或HTTP ETag，详情返回完整列表。
+  // 客户端固定 200 单项触发；不交付单项 etag 或 HTTP ETag，详情返回完整列表。
   // 快照保留完整目录；只有客户端响应使用一个真实索引项触发详情请求。
   const cached = collection(STORAGE_KEYS.details).records;
   let trigger = null;
@@ -1274,7 +1277,7 @@ const handleDetails = req => {
       involved.add(owner);
       const logicalKey = accountRecordKey("detail", owner, contexts[owner].dsId, id);
       const cache = cached[logicalKey];
-      // 以官方单项etag判断详情是否变化，不设置时间刷新期限。
+      // 以官方单项 etag 判断详情是否变化，不设置时间刷新期限。
       if (
         matchingDetail(cache, etag) ||
         (cache &&
@@ -1295,7 +1298,7 @@ const handleDetails = req => {
     }
   }
   const envelope = { data: [], error: null };
-  // POST不做网络请求，仍校验当前快照及各账号索引版本。
+  // POST 不做网络请求，仍校验当前快照及各账号索引版本。
   const apps = collection(STORAGE_KEYS.apps).records;
   const accounts = collection(STORAGE_KEYS.accounts).records;
   if (apps[key("current", device, incomingOwner)] !== snapshot.id)
@@ -1386,7 +1389,7 @@ const handleDetails = req => {
       )
     );
   }
-  // 原始缓存不改；有效响应副本可补兼容字段。选择记录按最新集合差量提交，无CAS保证。
+  // 原始缓存不改；有效响应副本可补兼容字段。选择记录按最新集合差量提交，无 CAS 保证。
   if (ids.length) mergeRecords(STORAGE_KEYS.apps, selections, removals);
   envelope.data = output;
   return jsonReply(envelope);
@@ -1438,7 +1441,7 @@ const handleTrains = async req => {
     platform,
     match[3] || ""
   );
-  // 仅对Apple返回过的完整Query绑定来源；不解析或重编码游标。
+  // 仅对 Apple 返回过的完整 Query 绑定来源；不解析或重编码游标。
   if (match[3] && req.url.search) {
     const pinned = read(key("history-page", pageKey, req.url.search));
     if (
@@ -1494,8 +1497,8 @@ const handleTrains = async req => {
 };
 
 // ===== 构建与安装：固定任务归属，转交真实授权 =====
-/** 列表刷新发布后即可确定来源，不依赖客户端何时补发appDetails。
- * 新邀请尚未进入快照时只允许当前账号向Apple验证，不猜测其他账号。
+/** 列表刷新发布后即可确定来源，不依赖客户端何时补发 appDetails。
+ * 新邀请尚未进入快照时只允许当前账号向 Apple 验证，不猜测其他账号。
  * @param {RequestContext} req @param {string} appId
  */
 const installationSource = (req, appId) => {
@@ -1519,7 +1522,7 @@ const installationSource = (req, appId) => {
       return { owner: selected.owner, dsId: ctx.dsId, snapshot: snapshot.id };
   } else if (!read(key("selection", device, incomingOwner, appId)) &&
       decodeURIComponent(req.path.split("/")[3]) === contexts[incomingOwner].accountId) {
-    // 接受邀请的真实响应已可直接触发install，无须先GET构建或刷新整个目录。
+    // 接受邀请的真实响应已可直接触发 install，无须先 GET 构建或刷新整个目录。
     return { owner: incomingOwner, dsId: contexts[incomingOwner].dsId, snapshot: null };
   }
   throw Object.assign(new Error("Build requires current validated source"), {
@@ -1572,7 +1575,7 @@ const handleInstallation = async req => {
       throw Object.assign(new Error("Install device identifier missing"), {
         response: businessErrorReply(900005, "安装请求缺少当前设备标识", 409),
       });
-    // 设备材料沿用本次入站；账号路径、会话、摘要和商店仍属于任务owner。
+    // 设备材料沿用本次入站；账号路径、会话、摘要和商店仍属于任务 owner。
     const installBody = {
       ...body,
       storefrontId: ctx.storeFrontIdentifier,
@@ -1589,7 +1592,7 @@ const handleInstallation = async req => {
         response: businessErrorReply(900009, "目标账号缺少下载凭据，请重新登录或由商店捕获安装材料", 409),
       });
     }
-    // purchaseKbSync同样按账号取材，缺失时省略，不把入站账号的材料带给目标账号。
+    // purchaseKbSync 同样按账号取材，缺失时省略，不把入站账号的材料带给目标账号。
     for (const name of ["purchaseKbSync", "sbSync"]) {
       if (ctx[name]) installBody[name] = ctx[name];
       else delete installBody[name];
@@ -1742,7 +1745,7 @@ const createRequestContext = () => {
     recoveries: {},
   };
 };
-/** 续发framing只使用显式字符串正文；不读取或输出正文内容。
+/** 续发 framing 只使用显式字符串正文；不读取或输出正文内容。
  * @returns {Object}
  */
 const forwardingBody = () => {
@@ -1765,7 +1768,7 @@ const forwardingBody = () => {
   }
   return {};
 };
-/** 仅Surge续发；其他平台通过共用HTTP适配层请求HTTPS。 @param {RequestContext} req */
+/** 仅 Surge 续发；其他平台通过共用 HTTP 适配层请求 HTTPS。 @param {RequestContext} req */
 const forwardRequest = async req => {
   const url = "https://testflight.apple.com" + req.path + req.url.search;
   const request = {
@@ -1826,7 +1829,7 @@ const handleInstallStatus = req => {
 };
 
 // 错误响应：不输出凭据，保留上游状态和正文。
-// 本地错误采用已核实的messages/ERROR结构，手机端显示仍需实测。
+// 本地错误采用已核实的 messages/ERROR 结构，手机端显示仍需实测。
 /** @param {*} error */
 const createErrorResponse = error => {
   if (error?.response) return error.response;
@@ -1835,8 +1838,8 @@ const createErrorResponse = error => {
   return businessErrorReply(900001, "当前请求无法完成，请刷新后重试", 502);
 };
 
-/** 分类缓存与APNS注册成功去重；未登记会话仍走原透明转发。 @param {RequestContext} req */
-// ===== 启动接口：账号级共享分类与APNS缓存 =====
+/** 分类缓存与 APNS 注册成功去重；未登记会话仍走原透明转发。 @param {RequestContext} req */
+// ===== 启动接口：账号级共享分类与 APNS 缓存 =====
 const handleStartupCache = async req => {
   const session = header($request.headers, "x-session-id");
   const binding = session ? latestSessionBinding(read(key("session", session))) : null;
@@ -1850,7 +1853,7 @@ const handleStartupCache = async req => {
   const parameters = apns
     ? JSON.stringify(canonical(exactParse(body.body)))
     : "";
-  // 分类与推送按账号、设备、会话复用；推送额外比较注册正文，防止漏掉Token变化。
+  // 分类与推送按账号、设备、会话复用；推送额外比较注册正文，防止漏掉 Token 变化。
   const variant = [req.path, req.url.search, binding.device, binding.owner];
   if (apns) variant.push(parameters);
   const fingerprint = sha1(JSON.stringify(variant));
@@ -1952,7 +1955,7 @@ const removeAccountData = (device, owner) => {
     mergeRecords(name, updates, removals);
   }
 };
-// ===== 外部控制：Scripting只交付商店登录材料，不接收原始密码 =====
+// ===== 外部控制：Scripting 只交付商店登录材料，不接收原始密码 =====
 const controlReply = (status, payload, headers = {}) => ({
   status,
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
@@ -1962,9 +1965,9 @@ const importError = (status, code, message) => Object.assign(new Error(message),
 const importObject = value => !!value && typeof value === "object" && !Array.isArray(value);
 const importText = value => typeof value === "string" && value.trim().length > 0 && !/[\r\n\0]/.test(value);
 
-/** 编码变体也属于本地控制空间，不允许带认证正文落入Apple透传。 */
+/** 编码变体也属于本地控制空间，不允许带认证正文落入 Apple 透传。 */
 const rejectControlPath = req => {
-  // 此假域名的原App使用TF会话头；Bearer只属于外部控制，路径写错也不能外发。
+  // 此假域名的原 App 使用 TF 会话头；Bearer 只属于外部控制，路径写错也不能外发。
   if (/^Bearer\s/i.test(header($request.headers, "Authorization")) && !/^\/api(?:\/|$)/.test(req.path))
     return true;
   let normalized = req.path;
@@ -1977,38 +1980,38 @@ const rejectControlPath = req => {
   return normalized !== req.path || /[%\\]/.test(req.path) || /^\/\//.test(req.path);
 };
 
-/** Cookie包保留完整storefront，AMD只保留实际登录返回值，不自行生成。 */
+/** Cookie 包保留完整 storefront，AMD 只保留实际登录返回值，不自行生成。 */
 const parseAccountImport = () => {
   let body;
   try { body = exactParse($request.body || ""); }
-  catch { throw importError(400, "invalid_request", "请求正文必须是JSON对象"); }
+  catch { throw importError(400, "invalid_request", "请求正文必须是 JSON 对象"); }
   if (!importObject(body) || Object.keys(body).some(name => !["ck", "amd", "guid", "device", "appleId", "kbSync"].includes(name)))
-    throw importError(400, "invalid_request", "只接受CK、AMD、GUID、kbSync和可选设备、账号标识");
+    throw importError(400, "invalid_request", "只接受 CK、AMD、GUID、kbSync 和可选设备、账号标识");
   const { ck, amd, guid } = body;
   if (!importObject(ck) || !importText(ck.storeFrontIdentifier) || !importObject(ck.storeCookies) || !Object.keys(ck.storeCookies).length)
-    throw importError(400, "invalid_request", "CK缺少商店Cookie或完整storefront");
+    throw importError(400, "invalid_request", "CK 缺少商店 Cookie 或完整 storefront");
   let identity;
   try { identity = dsid(ck.dsId); }
-  catch { throw importError(400, "invalid_request", "CK缺少有效的精确DSID"); }
+  catch { throw importError(400, "invalid_request", "CK 缺少有效的精确 DSID"); }
   if (Object.entries(ck.storeCookies).some(([name, value]) => !importText(name) || !importText(value)))
-    throw importError(400, "invalid_request", "商店Cookie必须是非空字符串映射");
+    throw importError(400, "invalid_request", "商店 Cookie 必须是非空字符串映射");
   const cookieDSID = header(ck.storeCookies, "X-Dsid");
   if (cookieDSID && cookieDSID !== identity)
-    throw importError(400, "invalid_request", "Cookie与DSID不一致");
+    throw importError(400, "invalid_request", "Cookie 与 DSID 不一致");
   if (!importObject(amd) || !importText(amd.machine) || (amd.oneTimePassword !== undefined && !importText(amd.oneTimePassword)))
-    throw importError(400, "invalid_request", "AMD缺少有效的machine值");
+    throw importError(400, "invalid_request", "AMD 缺少有效的 machine 值");
   if (guid !== undefined && (typeof guid !== "string" || !/^(?:[0-9a-f]{12}|[0-9a-f]{8}-[0-9a-f]{16})$/i.test(guid)))
-    throw importError(400, "invalid_request", "GUID格式不正确");
+    throw importError(400, "invalid_request", "GUID 格式不正确");
   if (body.kbSync !== undefined && (typeof guid !== "string" || !/^[0-9a-f]{12}$/i.test(guid) ||
       typeof body.kbSync !== "string" || body.kbSync.length < 4 || body.kbSync.length > 16384 ||
       !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(body.kbSync)))
-    throw importError(400, "invalid_request", "kbSync必须是与本次GUID、DSID匹配的Base64下载凭据");
+    throw importError(400, "invalid_request", "kbSync 必须是与本次 GUID、DSID 匹配的 Base64 下载凭据");
   if (body.appleId !== undefined && !importText(body.appleId))
     throw importError(400, "invalid_request", "账号标识不能为空");
   return { ...body, identity };
 };
 
-/** 提交前也重新读取设备头，保留网络等待期间App捕获的更新。 */
+/** 提交前也重新读取设备头，保留网络等待期间 App 捕获的更新。 */
 const importDeviceHeaders = (device, overrides = {}, fallback = {}) => {
   const allowed = ["user-agent", "accept", "accept-language", "content-type", "x-apple-ta-device", "x-apple-product-type", "x-apple-device-model", "x-apple-testflight-ios", "x-apple-rosetta-available", "x-apple-amd-m"];
   const headers = {};
@@ -2032,7 +2035,7 @@ const resolveImportDevice = body => {
   const devices = importDevices(records);
   if (body.device !== undefined && !importObject(body.device))
     throw importError(400, "invalid_request", "设备资料格式不正确");
-  // 首次接入只复用中转配置的公开设备描述，不携带旧Cookie或会话。
+  // 首次接入只复用中转配置的公开设备描述，不携带旧 Cookie 或会话。
   const configured = storage.readJSON("tf.management.device");
   const initial = devices.length === 0 ? configured : null;
   const supplied = body.device ? { ...initial, ...body.device } : initial;
@@ -2042,16 +2045,16 @@ const resolveImportDevice = body => {
   const owner = JSON.stringify([device, body.identity]);
   const previous = records[key("context", device, owner)];
   const template = previous || (records[key("registry", device)] || []).map(value => records[key("context", device, value)]).find(Boolean);
-  // 最后一个账号删除后registry/公开头仍在；从同设备配置补足名称，不借用其他设备。
+  // 最后一个账号删除后 registry/公开头仍在；从同设备配置补足名称，不借用其他设备。
   const fallback = configured?.deviceVendorId === device ? configured : undefined;
   const profile = { ...fallback, ...template, ...supplied, deviceVendorId: device };
   const headers = importDeviceHeaders(device, supplied?.headers, fallback?.headers);
   if (!importText(profile.deviceModel) || !importText(profile.deviceName) || !header(headers, "User-Agent"))
-    throw importError(409, "device_required", "缺少设备型号、名称或已验证的TestFlight User-Agent");
+    throw importError(409, "device_required", "缺少设备型号、名称或已验证的 TestFlight User-Agent");
   return { device, owner, profile, headers, supplied, fallback };
 };
 
-/** 先用新Cookie真实创建TF会话，成功后一次提交账号登记和设备头；失败不覆盖旧资料。 */
+/** 先用新 Cookie 真实创建 TF 会话，成功后一次提交账号登记和设备头；失败不覆盖旧资料。 */
 const importStoreAccount = async req => {
   const body = parseAccountImport();
   const { device, owner, profile, headers, supplied, fallback } = resolveImportDevice(body);
@@ -2062,7 +2065,7 @@ const importStoreAccount = async req => {
   const response = await send({ ...req, publicHeaders }, materials, clientInterfacePath(req, "authenticate"), "POST", request, false);
   const payload = clientResponse(req, "authenticate", response);
   if (!usableAuth(payload) || !importText(payload.data.accountId) || !importText(payload.data.sessionId))
-    throw importError(422, "authentication_required", "商店凭据未取得有效TF会话，或需要确认条款");
+    throw importError(422, "authentication_required", "商店凭据未取得有效 TF 会话，或需要确认条款");
   // 网络等待后重新读取目标，保留期间捕获的安装材料，不覆盖其他账号。
   const previous = latestAccountContexts().find(value => value.dsId === body.identity);
   if (previous?.accountId && previous.accountId !== payload.data.accountId)
@@ -2081,25 +2084,25 @@ const importStoreAccount = async req => {
   return controlReply(previous ? 200 : 201, { data: { id: managedAccountId(body.identity), created: !previous, updatedAt } });
 };
 
-/** 管理错误只返回固定文案，不回显Apple正文、Cookie、AMD或会话值。 */
+/** 管理错误只返回固定文案，不回显 Apple 正文、Cookie、AMD 或会话值。 */
 const handleAccountImport = async req => {
   try { return await importStoreAccount(req); }
   catch (error) {
     if (typeof error?.status === "number" && typeof error.code === "string")
       return controlReply(error.status, { error: { code: error.code, message: error.message } });
     if (error?.code === "HTTP_TIMEOUT")
-      return controlReply(504, { error: { code: "upstream_timeout", message: "创建TF会话超时" } });
+      return controlReply(504, { error: { code: "upstream_timeout", message: "创建 TF 会话超时" } });
     if (error?.response)
-      return controlReply(422, { error: { code: "authentication_failed", message: "商店凭据未通过TF认证" } });
+      return controlReply(422, { error: { code: "authentication_failed", message: "商店凭据未通过 TF 认证" } });
     return controlReply(502, { error: { code: "import_failed", message: "账号导入未完成，请重试" } });
   }
 };
 
 
 
-// ===== 账号读取与定向刷新：不发布原版App的合并快照 =====
+// ===== 账号读取与定向刷新：不发布原版 App 的合并快照 =====
 const managedAccountId = identity => sha1(dsid(identity)).slice(0, 24);
-// 地区只由账号登录后的storefront决定；未知商店保留编号，不猜测邮箱。
+// 地区只由账号登录后的 storefront 决定；未知商店保留编号，不猜测邮箱。
 const managedRegion = storefront => {
   const id = typeof storefront === "string" ? storefront.split("-")[0] : "";
   if (!/^[0-9]+$/.test(id)) return null;
@@ -2136,7 +2139,7 @@ const refreshStoreAccount = async req => {
   const ctx = findManagedAccount(req);
   const device = ctx.deviceVendorId, owner = ctx.ownerAccountKey;
   const refresh = { ...req, device, incomingOwner: owner, orderedOwners: [owner], contexts: { [owner]: ctx },
-    // 控制刷新自行构造JSON详情请求，不能依赖原App曾经捕获的正文类型。
+    // 控制刷新自行构造 JSON 详情请求，不能依赖原 App 曾经捕获的正文类型。
     publicHeaders: { ...clean(read(key("headers", device)) || {}, ["content-type"]), "Content-Type": "application/json" },
     version: clientInterfaces(req).apps.version, controlRefresh: true };
   await handleIndex(refresh);
@@ -2154,7 +2157,7 @@ const deleteStoreAccount = req => {
   return controlReply(200, { data: { id: req.managedId, deleted: true } });
 };
 
-/** 与导入共用固定错误文案，外部控制接口不泄露原版Apple错误正文。 */
+/** 与导入共用固定错误文案，外部控制接口不泄露原版 Apple 错误正文。 */
 const handleControl = async (req, action) => {
   try { return { response: await action(req) }; }
   catch (error) {
@@ -2170,7 +2173,7 @@ const handleControl = async (req, action) => {
 };
 
 
-// DSID是账号身份；设备标识只属于当前登录材料，不参与账号去重。
+// DSID 是账号身份；设备标识只属于当前登录材料，不参与账号去重。
 const accountDevice = owner => JSON.parse(owner)[0];
 const accountIdentity = owner => dsid(JSON.parse(owner)[1]);
 const accountRecordKey = (kind, owner, ...parts) => key(kind, accountDevice(owner), owner, ...parts);
@@ -2207,9 +2210,9 @@ const invalidateCurrentAccount = ctx => {
   save(accountRecordKey("context", ctx.ownerAccountKey), ctx);
 };
 
-// 同DSID只保留一份上下文；本次实际提供的属性覆盖，缺失属性（包括邮箱）保留。
-// Cookie、AMD等已提供的对象整份替换，不能逐项拼出新旧混合材料。
-// 旧会话仅作为本地账号入口继续识别；真正发往Apple的请求使用新上下文的会话和摘要。
+// 同 DSID 只保留一份上下文；本次实际提供的属性覆盖，缺失属性（包括邮箱）保留。
+// Cookie、AMD 等已提供的对象整份替换，不能逐项拼出新旧混合材料。
+// 旧会话仅作为本地账号入口继续识别；真正发往 Apple 的请求使用新上下文的会话和摘要。
 const commitAccountContext = (ctx, publicHeaders) => {
   const records = collection(STORAGE_KEYS.accounts).records;
   const peers = registeredContexts(records).filter(value => value.dsId === ctx.dsId);
@@ -2226,7 +2229,7 @@ const commitAccountContext = (ctx, publicHeaders) => {
     ...(incomingAMD ? { loginAMD: ctx.loginAMD?.machine === incomingAMD ? ctx.loginAMD : { machine: incomingAMD } } : {}),
     aliasOwners: aliases, publicHeaders: headers,
     updatedAt: new Date().toISOString(), version: Math.max(0, ...peers.map(value => value.version || 0)) + 1 };
-  // 下载密钥只属于同一DSID/GUID/设备上下文；缺字段保留不适用于换设备后的旧密钥。
+  // 下载密钥只属于同一 DSID/GUID/设备上下文；缺字段保留不适用于换设备后的旧密钥。
   const changedDevice = previous && previous.deviceVendorId !== ctx.deviceVendorId;
   const changedGuid = previous && ctx.loginGuid &&
     (previous.loginGuid || previous.deviceGuid)?.toUpperCase() !== ctx.loginGuid.toUpperCase();
@@ -2262,7 +2265,7 @@ const startupAccountHeaders = (req, binding) => {
   return { ...headersFor({ ...req, device: binding.device, publicHeaders }, ctx, true), host: "testflight.apple.com" };
 };
 
-// 请求头与AMD使用当前上下文；入站旧连接的设备验证材料不能盖过它。
+// 请求头与 AMD 使用当前上下文；入站旧连接的设备验证材料不能盖过它。
 const accountPublicHeaders = (req, ctx) => {
   if (!req.device) return req.publicHeaders;
   const incomingHeaders = typeof $request === "object" && $request ? $request.headers : {};
@@ -2275,7 +2278,7 @@ const accountPublicHeaders = (req, ctx) => {
 };
 
 
-// App生命周期由Surge根据真实构建判定，Scripting不重复推算时间或统计。
+// App 生命周期由 Surge 根据真实构建判定，Scripting 不重复推算时间或统计。
 // 多平台只要有一个未过期构建就归入未过期；所有构建明确过期才归入已过期。
 // 缺少详情、构建或有效到期时间时保留待确认；下架与过期是不同含义。
 const accountAppStatus = (ctx, index, details, now = Date.now()) => {
@@ -2296,7 +2299,7 @@ const accountAppStatus = (ctx, index, details, now = Date.now()) => {
   return { appCounts, appStates, appStatusVersion: 1, appStatusNextChangeAt: Number.isFinite(nextChange) ? nextChange : null };
 };
 
-// 扫描只读本地缓存；到期后在Surge内重新归类，不请求Apple，也不改变刷新时间。
+// 扫描只读本地缓存；到期后在 Surge 内重新归类，不请求 Apple，也不改变刷新时间。
 const managedAccountIndex = ctx => {
   const index = read(accountRecordKey("account-index", ctx.ownerAccountKey));
   if (!index) return null;
@@ -2305,7 +2308,7 @@ const managedAccountIndex = ctx => {
 };
 
 
-// cron和控制接口共用这一执行器；每轮每个DSID只续会话一次。
+// cron 和控制接口共用这一执行器；每轮每个 DSID 只续会话一次。
 const scheduledReportKey = key("maintenance-refresh", "latest");
 const readScheduledReport = () => collection(STORAGE_KEYS.tasks).records[scheduledReportKey] || null;
 const logScheduledRefresh = (event, fields) => console.log("[TF refresh] " + JSON.stringify({ event, ...fields }));
@@ -2317,9 +2320,9 @@ const saveScheduledReport = (report, initial = false) => {
 const scheduledFailure = error => {
   const status = typeof error?.response?.status === "number" ? error.response.status : null;
   if (error?.code === "account_changed") return { code: "account_changed", status: 409, message: "账号材料已变化，本轮未覆盖新上下文" };
-  if (error?.code === "HTTP_TIMEOUT") return { code: "upstream_timeout", status, message: "TF会话刷新超时，账号及缓存已保留" };
-  if (status === 401 || status === 403) return { code: "authentication_failed", status, message: "当前材料未通过TF认证，账号及缓存已保留" };
-  return { code: "refresh_failed", status, message: "TF会话刷新未完成，账号及缓存已保留" };
+  if (error?.code === "HTTP_TIMEOUT") return { code: "upstream_timeout", status, message: "TF 会话刷新超时，账号及缓存已保留" };
+  if (status === 401 || status === 403) return { code: "authentication_failed", status, message: "当前材料未通过 TF 认证，账号及缓存已保留" };
+  return { code: "refresh_failed", status, message: "TF 会话刷新未完成，账号及缓存已保留" };
 };
 const refreshScheduledAccount = async (ctx, task, report) => {
   logScheduledRefresh("account-start", { runId: report.id, taskId: task.id, dsId: task.dsId, attempt: 1 });
@@ -2380,7 +2383,7 @@ const controlBody = names => {
 const saveControl = (name, value) => {
   if (!storage.writeJSON(name, value)) throw importError(503, "storage_failed", "无法保存中转设备配置，请重试");
 };
-// 仅清本模块固定存储键；使用现有平台适配，不调用平台专属清库API。
+// 仅清本模块固定存储键；使用现有平台适配，不调用平台专属清库 API。
 const resetControl = () => {
   if (controlBody(["confirm"]).confirm !== true)
     throw importError(400, "confirmation_required", "请确认清空全部中转数据");
@@ -2412,44 +2415,44 @@ const initializeControl = () => {
   const profile = { deviceVendorId: device, deviceModel: previous?.deviceModel || configured?.deviceModel || body.device.deviceModel,
     deviceName: previous?.deviceName || configured?.deviceName || body.device.deviceName, headers };
   if (!importText(profile.deviceModel) || !importText(profile.deviceName) || !header(headers, "User-Agent"))
-    throw importError(400, "invalid_request", "设备资料缺少型号、名称或TestFlight User-Agent");
+    throw importError(400, "invalid_request", "设备资料缺少型号、名称或 TestFlight User-Agent");
   saveControl("tf.management.device", profile);
   return controlReply(200, { data: { initialized: true, client } });
 };
 
 
-// 外部控制路由独立声明；入口只负责与appRoutes合并，不混写App协议。
+// 外部控制路由独立声明；入口只负责与 appRoutes 合并，不混写 App 协议。
 const controlRoutes = [
   { method: "POST", path: /^\/api\/v1\/control\/reset$/, callback: req => handleControl(req, resetControl) },
-  { method: "*", path: /^\/api\/v1\/control\/reset$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用POST重置中转" } }, { Allow: "POST" }) }) },
+  { method: "*", path: /^\/api\/v1\/control\/reset$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 POST 重置中转" } }, { Allow: "POST" }) }) },
   { method: "POST", path: /^\/api\/v1\/maintenance\/refresh$/, callback: req => handleControl(req, async () => controlReply(200, { data: await runScheduledRefresh("control") })) },
   { method: "GET", path: /^\/api\/v1\/maintenance\/refresh$/, callback: req => handleControl(req, () => controlReply(200, { data: readScheduledReport() })) },
-  { method: "*", path: /^\/api\/v1\/maintenance\/refresh$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用POST执行或GET读取定时刷新任务" } }, { Allow: "GET, POST" }) }) },
+  { method: "*", path: /^\/api\/v1\/maintenance\/refresh$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 POST 执行或 GET 读取定时刷新任务" } }, { Allow: "GET, POST" }) }) },
   { method: "GET", path: /^\/api\/v1\/control\/status$/, callback: req => handleControl(req, controlStatus) },
   { method: "POST", path: /^\/api\/v1\/control\/initialize$/, callback: req => handleControl(req, initializeControl) },
   { method: "POST", path: /^\/api\/v1\/store-accounts\/import$/, callback: async req => ({ response: await handleAccountImport(req) }) },
   { method: "GET", path: /^\/api\/v1\/store-accounts$/, callback: req => handleControl(req, listStoreAccounts) },
   { method: "POST", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}\/refresh$/, callback: req => handleControl(req, refreshStoreAccount) },
   { method: "DELETE", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}$/, callback: req => handleControl(req, deleteStoreAccount) },
-  { method: "*", path: /^\/api\/v1\/store-accounts\/import$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用POST导入账号" } }, { Allow: "POST" }) }) },
-  { method: "*", path: /^\/api\/v1\/store-accounts$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用GET读取账号" } }, { Allow: "GET" }) }) },
-  { method: "*", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}\/refresh$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用POST刷新账号" } }, { Allow: "POST" }) }) },
-  { method: "*", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用DELETE删除账号" } }, { Allow: "DELETE" }) }) },
+  { method: "*", path: /^\/api\/v1\/store-accounts\/import$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 POST 导入账号" } }, { Allow: "POST" }) }) },
+  { method: "*", path: /^\/api\/v1\/store-accounts$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 GET 读取账号" } }, { Allow: "GET" }) }) },
+  { method: "*", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}\/refresh$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 POST 刷新账号" } }, { Allow: "POST" }) }) },
+  { method: "*", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 DELETE 删除账号" } }, { Allow: "DELETE" }) }) },
   { method: "*", path: /^\/api/i, callback: () => ({ response: controlReply(404, { error: { code: "not_found", message: "账号控制接口不存在" } }) }) },
 ];
 
 
-// 官方客户端协议：实现按用途独立登记，只有接口改变时才新增since规则。
-// 独立于账号、索引、详情和任务集合；不能从请求URL的v数字推导客户端版本。
+// 官方客户端协议：实现按用途独立登记，只有接口改变时才新增 since 规则。
+// 独立于账号、索引、详情和任务集合；不能从请求 URL 的 v 数字推导客户端版本。
 const CLIENT_PROTOCOL_KEY = "tf.client.protocol";
 const MIN_CLIENT_VERSION = "4.4.1";
 // 没有上报结果时使用已验证基线；明确上报的低版本仍按最低版本规则拒绝。
 const storedClientVersion = () => storage.readJSON(CLIENT_PROTOCOL_KEY)?.version ?? MIN_CLIENT_VERSION;
 const clientVersionParts = value => {
   if (typeof value !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value))
-    throw clientProtocolError("client_version_invalid", "无法确认TestFlight版本，请从Scripting重新读取");
+    throw clientProtocolError("client_version_invalid", "无法确认 TestFlight 版本，请从 Scripting 重新读取");
   const parts = value.split(".").map(Number);
-  if (!parts.every(Number.isSafeInteger)) throw clientProtocolError("client_version_invalid", "TestFlight版本号无效");
+  if (!parts.every(Number.isSafeInteger)) throw clientProtocolError("client_version_invalid", "TestFlight 版本号无效");
   return parts;
 };
 const compareClientVersions = (left, right) => {
@@ -2463,9 +2466,9 @@ const clientProtocolError = (code, message) => Object.assign(new Error(message),
 const assertClientVersion = version => {
   clientVersionParts(version);
   if (compareClientVersions(version, MIN_CLIENT_VERSION) < 0)
-    throw clientProtocolError("client_version_unsupported", "请将TestFlight更新至4.4.1或更高版本");
+    throw clientProtocolError("client_version_unsupported", "请将 TestFlight 更新至 4.4.1 或更高版本");
 };
-// path匹配去掉 /vN后的路径；version、callback和请求路径一起选择。
+// path 匹配去掉 /vN 后的路径；version、callback 和请求路径一起选择。
 const CLIENT_INTERFACES = {
   authenticate: [{ since: "4.4.1", version: "v1", method: "POST", path: /^\/session\/authenticate$/, suffix: "session/authenticate",
     callback: async req => ({ response: await handleAuthenticate(req) }) }],
@@ -2490,31 +2493,31 @@ const resolveClientInterfaces = (version, definitions = CLIENT_INTERFACES) => {
   return Object.fromEntries(Object.entries(definitions).map(([purpose, variants]) => {
     const selected = variants.filter(item => compareClientVersions(version, item.since) >= 0)
       .reduce((latest, item) => !latest || compareClientVersions(item.since, latest.since) > 0 ? item : latest, null);
-    if (!selected) throw clientProtocolError("client_interface_missing", "当前TestFlight版本缺少已支持的接口实现");
+    if (!selected) throw clientProtocolError("client_interface_missing", "当前 TestFlight 版本缺少已支持的接口实现");
     return [purpose, selected];
   }));
 };
 const clientInterfaces = req => req.clientInterfaces ||= resolveClientInterfaces(storedClientVersion());
-// 变更响应格式的实现可在同一条规则提供decode，向业务层输出约定的内部格式。
+// 变更响应格式的实现可在同一条规则提供 decode，向业务层输出约定的内部格式。
 const clientResponse = (req, purpose, response) => (clientInterfaces(req)[purpose].decode || requireOK)(response, req);
 const configureClientProtocol = client => {
   client ??= { version: MIN_CLIENT_VERSION };
   if (!client || typeof client !== "object" || Array.isArray(client) ||
       Object.keys(client).some(name => !["version", "build"].includes(name)))
-    throw clientProtocolError("client_version_invalid", "请由Scripting提交当前TestFlight版本");
+    throw clientProtocolError("client_version_invalid", "请由 Scripting 提交当前 TestFlight 版本");
   clientVersionParts(client.version);
   if (client.build !== undefined && (typeof client.build !== "string" || !/^[0-9]+(?:\.[0-9]+)*$/.test(client.build)))
-    throw clientProtocolError("client_version_invalid", "TestFlight构建号无效");
+    throw clientProtocolError("client_version_invalid", "TestFlight 构建号无效");
   const info = { version: client.version, ...(client.build === undefined ? {} : { build: client.build }) };
   // 即使降级到了不支持的版本，也保存实际版本，禁止继续沿用之前的高版本。
   if (JSON.stringify(storage.readJSON(CLIENT_PROTOCOL_KEY)) !== JSON.stringify(info) && !storage.writeJSON(CLIENT_PROTOCOL_KEY, info))
-    throw importError(503, "storage_failed", "无法保存TestFlight版本，请重试");
+    throw importError(503, "storage_failed", "无法保存 TestFlight 版本，请重试");
   assertClientVersion(info.version);
   return info;
 };
 const clientInterfacePath = (req, purpose, accountId, suffix) => {
   const implementation = clientInterfaces(req)[purpose];
-  if (!implementation) throw clientProtocolError("client_interface_missing", "未登记TestFlight接口");
+  if (!implementation) throw clientProtocolError("client_interface_missing", "未登记 TestFlight 接口");
   return accountId === undefined ? "/" + implementation.version + "/" + implementation.suffix
     : accountRoute(accountId, suffix || implementation.suffix, implementation.version);
 };
@@ -2525,7 +2528,7 @@ const routeClientRequest = req => {
   if (!Object.values(CLIENT_INTERFACES).some(variants => variants.some(matches))) return;
   const selected = Object.entries(implementations).find(([, item]) => matches(item));
   if (!selected || req.version !== selected[1].version)
-    throw clientProtocolError("client_interface_unsupported", "此接口版本不属于当前TestFlight协议，请更新客户端后重试");
+    throw clientProtocolError("client_interface_unsupported", "此接口版本不属于当前 TestFlight 协议，请更新客户端后重试");
   req.operation = selected[0];
   return selected[1].callback(req);
 };
@@ -2544,7 +2547,7 @@ const routeRequest = (() => {
   }
 })()
 
-// main只负责执行类型、路由交付与默认转发；错误出口保持不变。
+// main 只负责执行类型、路由交付与默认转发；错误出口保持不变。
 async function __tfMain() {
   try {
     const req = this.$request ? createRequestContext() : null;
@@ -2559,13 +2562,13 @@ async function __tfMain() {
     const response = await routeRequest(req)
     if (response) {
       if (response.response?.status === 426)
-        notify("TestFlight中转：版本不支持", exactParse(response.response.body).error?.message || "请检查TestFlight版本，最低支持4.4.1");
+        notify("TestFlight 中转：版本不支持", exactParse(response.response.body).error?.message || "请检查 TestFlight 版本，最低支持 4.4.1");
       return finish(response)
     }
 
     finish(await forwardRequest(req))
   } catch (error) {
-    if (error?.status === 426) notify("TestFlight中转：版本不支持", error.message);
+    if (error?.status === 426) notify("TestFlight 中转：版本不支持", error.message);
     logError(error);
     finish(this.$request ? { response: createErrorResponse(error) } : undefined);
   }
