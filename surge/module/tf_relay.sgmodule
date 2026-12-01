@@ -1,11 +1,10 @@
 #!name=TestFlight Relay
-#!desc=Request脚本中转、多账号索引合并和详情缓存；需将relay.js放到配置可解析的路径
+#!desc=TestFlight请求脚本中转、多账号索引合并和详情缓存
 #!category=enhance
 #!author=@小白脸,@axkrr
 #!icon=https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/testflight(2).png
 #!update=2026-12-01
 
 [Script]
-TF-Relay = type=http-request,pattern=^http://tf-relay\.test(?::8799)?/,requires-body=true,max-size=1048576,timeout=60,debug=1,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/tf_relay.js
-# 每天00、05、10、15、20点强制重新认证；账号之间并发。
-TF-Relay-Refresh = type=cron,cronexp="0 */5 * * *",timeout=300,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/tf_relay.js
+TF-Relay = type=http-request,pattern=^http://tf-relay\.test(?::\d+)?/,script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/tf_relay.js,requires-body=1,max-size=1048576,timeout=60
+TF-Relay-Refresh = type=cron,cronexp="0 */5 * * *",script-path=https://raw.githubusercontent.com/axkrr/slqhub/main/js/tf_relay.js,timeout=300
