@@ -1,3 +1,5 @@
+# > cert
+DOMAIN,ocsp.digicert.com
 # > adsafe
 DOMAIN-SUFFIX,adsafeprotected.com
 # > qlam
