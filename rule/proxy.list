@@ -14,7 +14,7 @@ DOMAIN-SUFFIX,kelee.one
 # > insav
 DOMAIN-SUFFIX,ehkj72.com
 DOMAIN-SUFFIX,9p54h8rprh.com
-DOMAIN-SUFFIX,wuma.*.com
+DOMAIN-WILDCARD,wuma.*.com
 # > yfamily
 DOMAIN-SUFFIX,yfamilys.com
 # > agent router
