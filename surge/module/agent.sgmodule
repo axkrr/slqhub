@@ -1,15 +1,15 @@
 #!name=agent-router
-#!desc=agent-router ua
+#!desc=agentrouter UA to claude-cli
 #!category=axkrr
 #!author=@axkrr
 #!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/newapi.png
-#!date=2026-09-29
+#!date=2026-12-24
 
 [Header Rewrite]
-http-request ^https?://ps\.air-outer\.com([:/]|$) header-del User-Agent
-http-request ^https?://ps\.air-outer\.com([:/]|$) header-add User-Agent "claude-cli/1.0.60 (external, cli)"
-http-request ^https?://agentrouter\.org([:/]|$) header-del User-Agent
-http-request ^https?://agentrouter\.org([:/]|$) header-add User-Agent "claude-cli/1.0.60 (external, cli)"
+http-request ^https?://([^/]+\.)?(agentrouter\.org|air-outer\.com)([:/]|$) header-del User-Agent
+http-request ^https?://([^/]+\.)?(agentrouter\.org|air-outer\.com)([:/]|$) header-add User-Agent "claude-cli/1.0.60 (external, cli)"
+http-request ^https?://([^/]+\.)?(agentrouter\.org|air-outer\.com)([:/]|$) header-del x-app
+http-request ^https?://([^/]+\.)?(agentrouter\.org|air-outer\.com)([:/]|$) header-add x-app "cli"
 
 [MITM]
-hostname = %APPEND% ps.air-outer.com, agentrouter.org
+hostname = %APPEND% *.agentrouter.org, agentrouter.org, *.air-outer.com, air-outer.com
