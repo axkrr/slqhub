@@ -1,5 +1,5 @@
 #!name=agent-router
-#!desc=agentrouter UA to claude-cli
+#!desc=agentrouter ua to claude-cli
 #!category=axkrr
 #!author=@axkrr
 #!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/newapi.png
