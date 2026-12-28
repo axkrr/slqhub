@@ -12,6 +12,11 @@
  * 原理：POST /api/user/login 使用账号密码登录；登录本身会触发每日签到。
  * 登录后继续请求 /api/log/self/，确认当天存在签到日志。
  *
+ * WAF 回退：agentrouter.org 偶发返回 HTTP 200 + text/html 的阿里云滑块页。
+ * 同一套 New API 后端另有 https://ps.air-outer.com 与 https://www.agentrouter.org 两个入口，
+ * session cookie 跨域互通、接口路径一致，脚本被 WAF 拦截（或连接失败）时自动切换重试。
+ * 自定义 AGENTROUTER_BASE_URL 为其它域名时不启用回退。
+ *
  * 配置方式一（最简单）：直接填写下面的 CONFIG。
  * 单账号：account: "邮箱#密码"
  * 多账号：accounts: [{ name: "甲", account: "a@x.com#pwdA" }, ...]
@@ -40,7 +45,7 @@
  * Node.js（直接读取上方 CONFIG，不读取环境变量）
  * node agentrouter_checkin.js
  *
- * 无需 MITM。账号密码仅发送给 CONFIG.baseUrl 指定的站点。
+ * 无需 MITM。账号密码仅发送给 CONFIG.baseUrl 指定的站点及其同后端备用入口。
  */
 
 const CONFIG = {
@@ -270,11 +275,13 @@ function getRuntimeConfig() {
   const storedTimeout = trimString(readPersistent("AGENTROUTER_TIMEOUT"));
   const storedVerifyLog = readPersistent("AGENTROUTER_VERIFY_LOG");
   const timeout = Number(storedTimeout || CONFIG.timeoutSeconds);
+  const baseUrl = (storedBaseUrl || trimString(CONFIG.baseUrl) || "https://agentrouter.org").replace(
+    /\/+$/,
+    ""
+  );
   return {
-    baseUrl: (storedBaseUrl || trimString(CONFIG.baseUrl) || "https://agentrouter.org").replace(
-      /\/+$/,
-      ""
-    ),
+    baseUrl: baseUrl,
+    entryUrls: buildEntryUrls(baseUrl),
     timeoutSeconds: Number.isFinite(timeout) && timeout > 0 ? timeout : 20,
     verifyLog: parseBoolean(storedVerifyLog, CONFIG.verifyLog !== false),
   };
@@ -454,7 +461,7 @@ function rawRequest(options, runtime) {
   });
 }
 
-function request(options, runtime) {
+function requestOnce(options, runtime) {
   const configured = applyNetworkOptions(options, runtime);
   return new Promise(function (resolve, reject) {
     let settled = false;
@@ -479,6 +486,100 @@ function request(options, runtime) {
       }
     );
   });
+}
+
+// 同一套 New API 后端的备用入口：session cookie 跨域互通，接口路径一致。
+// 主入口被阿里云 WAF 弹滑块时（HTTP 200 + text/html），自动切到备用入口重试。
+const ENTRY_FALLBACK_URLS = ["https://ps.air-outer.com", "https://www.agentrouter.org"];
+
+function isAgentRouterHost(baseUrl) {
+  return /^https?:\/\/([a-z0-9-]+\.)*(agentrouter\.org|air-outer\.com)$/i.test(String(baseUrl || ""));
+}
+
+function buildEntryUrls(baseUrl) {
+  const primary = String(baseUrl || "").replace(/\/+$/, "");
+  if (!primary || !isAgentRouterHost(primary)) return [primary];
+  const urls = [primary];
+  ENTRY_FALLBACK_URLS.forEach(function (url) {
+    if (urls.indexOf(url) < 0) urls.push(url);
+  });
+  return urls;
+}
+
+function isWafChallenge(response) {
+  if (!response) return false;
+  const contentType = getHeader(response.headers, "content-type").toLowerCase();
+  if (contentType.indexOf("text/html") >= 0) return true;
+  const body = typeof response.body === "string" ? response.body.slice(0, 2048) : "";
+  return /aliyun_waf|滑动验证|acw_sc__v2|_waf_/i.test(body);
+}
+
+function swapBaseUrl(value, from, to) {
+  const text = String(value || "");
+  if (!from || text.indexOf(from) !== 0) return value;
+  return to + text.slice(from.length);
+}
+
+function rewriteRequestBase(options, from, to) {
+  const next = {};
+  Object.keys(options).forEach(function (key) {
+    next[key] = options[key];
+  });
+  next.url = swapBaseUrl(options.url, from, to);
+  if (options.headers && typeof options.headers === "object") {
+    const headers = {};
+    Object.keys(options.headers).forEach(function (name) {
+      headers[name] = swapBaseUrl(options.headers[name], from, to);
+    });
+    next.headers = headers;
+  }
+  return next;
+}
+
+function request(options, runtime) {
+  const allEntries = runtime.entryUrls && runtime.entryUrls.length
+    ? runtime.entryUrls
+    : buildEntryUrls(runtime.baseUrl);
+  // 排序：上次请求成功的域名排最前，避免每个请求都从被 WAF 拦截的入口重新试错。
+  const candidates = [runtime.baseUrl].concat(
+    allEntries.filter(function (url) {
+      return url !== runtime.baseUrl;
+    })
+  );
+  // 本轮请求的起始域名；切换入口时都从它改写，避免用已被改过的 baseUrl 再算一次。
+  const origin = runtime.baseUrl;
+  let index = 0;
+
+  function attempt() {
+    const target = candidates[index] || origin;
+    const prepared = target === origin ? options : rewriteRequestBase(options, origin, target);
+    return requestOnce(prepared, runtime).then(
+      function (response) {
+        if (isWafChallenge(response)) {
+          if (index + 1 < candidates.length) {
+            index += 1;
+            log("入口 " + target + " 被 WAF 拦截，切换重试: " + candidates[index]);
+            return attempt();
+          }
+          runtime.baseUrl = origin;
+          return response;
+        }
+        runtime.baseUrl = target;
+        return response;
+      },
+      function (error) {
+        if (index + 1 < candidates.length) {
+          index += 1;
+          log("入口 " + target + " 请求失败（" + errorMessage(error) + "），切换重试: " + candidates[index]);
+          return attempt();
+        }
+        runtime.baseUrl = origin;
+        throw error;
+      }
+    );
+  }
+
+  return attempt();
 }
 
 function headerValues(headers, wantedName) {
