@@ -1,6 +1,6 @@
 /**
- * @name agentrouter_checkin
- * @desc AgentRouter 自动签到（Quantumult X / Loon / Surge / Node.js）
+ * @name agent-router
+ * @desc agent-router checkin
  * @author @ddgksf2013,@axkrr
  * @update 2026-12-28
 */
