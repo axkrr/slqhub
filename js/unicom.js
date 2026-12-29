@@ -1,7 +1,7 @@
 /**
  * @name unicom
  * @desc 联通_ck
- * @author axkrr
+ * @author @axkrr
  * @update 2026-12-30
 */
 
