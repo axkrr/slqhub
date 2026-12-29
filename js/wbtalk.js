@@ -1,7 +1,7 @@
 /**
  * @name wbch
  * @desc checkin
- * @author Evilbutcher，toulanboy，fmz200，axkrr
+ * @author @Evilbutcher,@toulanboy,@fmz200,@axkrr
  * @update 2026-09-08
 */
 
