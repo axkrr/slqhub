@@ -1,5 +1,5 @@
 /**
- * @name 哔哩哔哩
+ * @name bilibili
  * @desc cookie
  * @author @axkrr
  * @update 2026-09-18
