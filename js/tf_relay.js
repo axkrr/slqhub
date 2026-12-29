@@ -1,5 +1,5 @@
 /**
- * @name testflight_relay
+ * @name testflight-relay
  * @desc TestFlight请求脚本中转、多账号索引合并和详情缓存
  * @author @小白脸,@axkrr
  * @update 2026-12-01
