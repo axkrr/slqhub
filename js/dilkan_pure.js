@@ -1,7 +1,7 @@
 /**
  * @name dilkan
  * @desc dilkan净化
- * @author axkrr
+ * @author @axkrr
  * @update 2026-11-28
  */
 
