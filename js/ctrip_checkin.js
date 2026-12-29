@@ -2,7 +2,7 @@
  * @name xclx
  * @desc ctrip checkin
  * @author @NobyDa,@axkrr
- * @update 2026-12-29
+ * @update 2026-12-30
 */
 const $ = new Env('CTRIP_DAILY_BONUS');
 // H5占位cid
@@ -14,12 +14,14 @@ const auth = '';
 
 !(async () => {
     $.logLevel = $.getdata(`@${$.name}.Debug`) == 'true' && 'debug' || 'info';
+    console.log("[携程] 开始签到");
     const user = JSON.parse(auth || $.getdata($.name) || ($.isNode() && process.env['CTRIP_AUTH']) || '{}');
     const userNum = Object.keys(user.account || {}).length;
     if (typeof $response !== 'undefined') {
         const body = JSON.parse($response.body || '{}');
         return GetAuth(body, user);
     }
+    console.log("[携程] 账号数" + userNum);
     if (userNum) {
         const invalidUser = [];
         for (const i in user.account) {
@@ -32,6 +34,7 @@ const auth = '';
                 invalidUser.push(i)
             }
             $.info(text);
+            console.log("[携程] " + text);
             notifyMsg.push(text);
         }
         invalidUser.forEach((i) => delete user.account[i] && !$.isNode() && $.setjson(user, $.name));
@@ -41,8 +44,13 @@ const auth = '';
 })()
     .catch((err) => notifyMsg.push(`错误: ${err}`) && $.error(err))
     .finally(async () => {
+        console.log("[携程] 完成 " + notifyMsg.join(' / '));
         if (notifyMsg.length) {
-            $.msg(`携程旅行`, ``, notifyMsg.join('\n'))
+            try {
+                $.msg(`携程旅行`, ``, notifyMsg.join('\n'))
+            } catch (e) {
+                console.log("[携程] 通知发送失败");
+            }
         }
         if (barkKey) {
             await BarkNotify($, barkKey, `携程旅行`, notifyMsg.join('\n'));
@@ -60,8 +68,10 @@ function Checkin(key) {
         body: JSON.stringify({ head: { auth: key, cid: CTRIP_CID } })
     };
     $.debug(`Send checkin request:`, $.toStr(opts, 'error', null, 1));
+    const t0 = Date.now();
     return $.http.post(opts)
         .then((resp) => {
+            console.log("[携程] 签到请求 状态" + (resp.statusCode || resp.status) + " 耗时" + (Date.now() - t0) + "ms");
             $.debug(`Receive checkin request response:`, $.toStr(resp))
             resp.body = JSON.parse(resp.body?.startsWith('{') && resp.body || '{}');
             if (resp.body.code == 0) {
@@ -75,6 +85,7 @@ function Checkin(key) {
             }
         })
         .catch((err) => {
+            console.log("[携程] 签到请求失败 " + (err && err.message || err));
             $.error(`Send checkin request error:`, err);
             return `签到错误`
         })
@@ -90,8 +101,10 @@ function Points(key) {
         body: JSON.stringify({ needUserInfo: true, head: { auth: key, cid: CTRIP_CID } })
     };
     $.debug(`Send points request:`, $.toStr(opts, 'error', null, 1));
+    const t0 = Date.now();
     return $.http.post(opts)
         .then((resp) => {
+            console.log("[携程] 积分请求 状态" + (resp.statusCode || resp.status) + " 耗时" + (Date.now() - t0) + "ms");
             $.debug(`Receive points request response:`, $.toStr(resp))
             resp.body = JSON.parse(resp.body?.startsWith('{') && resp.body || '{}');
             if (resp.body.isLogin) {
@@ -99,6 +112,7 @@ function Points(key) {
             }
         })
         .catch((err) => {
+            console.log("[携程] 积分请求失败 " + (err && err.message || err));
             $.error(`Send points request error:`, err)
             return `总积分: 查询错误`
         })
