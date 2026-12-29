@@ -1,6 +1,6 @@
 /**
  * @name xclx
- * @desc cookie
+ * @desc ctrip checkin
  * @author @NobyDa,@axkrr
  * @update 2026-12-29
 */
