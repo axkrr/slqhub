@@ -1,7 +1,7 @@
 /**
  * @name dilkan_token
  * @desc Dilkan会员token抓取与同步
- * @author axkrr
+ * @author @axkrr
  * @update 2026-11-27
  */
 
