@@ -12,6 +12,7 @@ const VIDEO_DELAY = 8000;
 const TIMEOUT_MS = 30000;
 
 export default async function (ctx) {
+    console.log("[PingMe] 开始运行签到");
     const lines = [];
     const raw = ctx.storage.get(CK_KEY);
     if (!raw) return notify(ctx, "未抓到参数", "先打开PingMe触发一次");
@@ -24,14 +25,18 @@ export default async function (ctx) {
     }
 
     const headers = buildHeaders(capture);
+    console.log("[PingMe] 组装请求头");
 
     async function api(path) {
+        const t0 = Date.now();
         const resp = await ctx.http.get(buildUrl(path, capture), {
             headers: headers,
             timeout: TIMEOUT_MS,
             credentials: "omit",
         });
-        return await resp.text();
+        const text = await resp.text();
+        console.log("[PingMe] 请求" + path + " 状态" + resp.status + " 耗时" + (Date.now() - t0) + "ms " + text.slice(0, 160));
+        return text;
     }
 
     function sleep(ms) {
@@ -86,10 +91,11 @@ export default async function (ctx) {
 }
 
 function notify(ctx, subtitle, body) {
+    console.log("[PingMe] " + subtitle + "\n" + body);
     try {
         ctx.notify({ title: "PingMe", subtitle: subtitle, body: body });
     } catch (e) {
-        console.log("[PingMe] " + subtitle + "\n" + body);
+        console.log("[PingMe] 通知发送失败");
     }
 }
 
