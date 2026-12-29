@@ -1,5 +1,5 @@
 /**
- * @name boss_pure
+ * @name boss
  * @desc BOSS直聘净化
  * @author @axkrr
  * @update 2026-12-01
