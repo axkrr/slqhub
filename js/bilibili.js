@@ -1,5 +1,5 @@
 /**
- * @name bilibili
+ * @name blbl
  * @desc cookie
  * @author @axkrr
  * @update 2026-09-18
