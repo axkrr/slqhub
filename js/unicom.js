@@ -2,7 +2,7 @@
  * @name unicom
  * @desc 联通_ck
  * @author axkrr
- * @update 2026-11-21
+ * @update 2026-12-30
 */
 
 // 写盘节流
@@ -34,10 +34,15 @@ function prefWrite(value, key) {
 }
 
 function notify(title, subtitle, content) {
-    if (typeof $notification !== "undefined" && $notification.post) {
-        $notification.post(title, subtitle, content);
-    } else if (typeof $notify === "function") {
-        $notify(title, subtitle, content);
+    console.log("[联通] 通知 " + subtitle);
+    try {
+        if (typeof $notification !== "undefined" && $notification.post) {
+            $notification.post(title, subtitle, content);
+        } else if (typeof $notify === "function") {
+            $notify(title, subtitle, content);
+        }
+    } catch (e) {
+        console.log("[联通] 通知发送失败");
     }
 }
 
@@ -94,26 +99,43 @@ function saveCookie(root, cookie) {
 }
 
 function capture() {
+    console.log("[联通] 开始抓取Cookie");
     const req = typeof $request !== "undefined" ? $request : null;
-    if (!req) return;
+    if (!req) {
+        console.log("[联通] 无请求，跳过");
+        return;
+    }
 
     const headers = req.headers || {};
     const cookie = headers.Cookie || headers.cookie || "";
-    if (!cookie) return;
-    if (!hasLoginCookie(cookie)) return;
+    if (!cookie) {
+        console.log("[联通] 无Cookie，跳过");
+        return;
+    }
+    if (!hasLoginCookie(cookie)) {
+        console.log("[联通] 匿名请求，跳过");
+        return;
+    }
 
     const saved = readSaved();
-    if (saved.cookie === cookie) return;
+    if (saved.cookie === cookie) {
+        console.log("[联通] Cookie未变化，跳过");
+        return;
+    }
 
     const now = Date.now();
     const firstTime = !saved.cookie;
     const tokenChanged = extractToken(saved.cookie) !== extractToken(cookie);
 
     const needWrite = firstTime || tokenChanged || now - saved.writtenAt >= MIN_WRITE_INTERVAL;
-    if (!needWrite) return;
+    if (!needWrite) {
+        console.log("[联通] 写盘间隔内，跳过");
+        return;
+    }
 
     saveCookie(saved.root, cookie);
     prefWrite(String(now), DONE_KEY);
+    console.log("[联通] 写入BoxJS令牌" + extractToken(cookie).split(":")[0]);
 
     if (firstTime) {
         const content = ECS_TOKEN_RE.test(cookie)
@@ -123,6 +145,7 @@ function capture() {
     } else if (tokenChanged) {
         notify("联通", "Cookie已自动更新", "检测到登录态变化，已同步到BoxJS");
     }
+    console.log("[联通] 抓取完成");
 }
 
 capture();
