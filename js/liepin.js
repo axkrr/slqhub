@@ -1,5 +1,5 @@
 /**
- * @name liepin_pure
+ * @name liepin
  * @desc 猎聘净化
  * @author @axkrr
  * @update 2026-12-01
