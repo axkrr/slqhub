@@ -1,7 +1,7 @@
 /**
  * @name balance
  * @desc 捕获一卡通JWT令牌
- * @author axkrr
+ * @author @axkrr
  * @update 2026-06-24
 */
 
