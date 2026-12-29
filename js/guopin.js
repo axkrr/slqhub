@@ -1,7 +1,7 @@
 /**
  * @name gp
  * @desc 国聘净化
- * @author axkrr
+ * @author @axkrr
  * @update 2026-11-06
 */
 
