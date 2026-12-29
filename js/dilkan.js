@@ -1,9 +1,9 @@
 /**
- * @name dilkan_token
+ * @name dilkan-token
  * @desc Dilkan会员token抓取与同步
  * @author @axkrr
  * @update 2026-11-27
- */
+*/
 
 // BoxJS存储键
 var BOX_KEY = "dilkan";
