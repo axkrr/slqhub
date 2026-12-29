@@ -1,5 +1,5 @@
 /**
- * @name KK键盘
+ * @name kktype
  * @desc 解锁无限变声功能
  * @author @怎么肥事
  * @update 2026-05-27
