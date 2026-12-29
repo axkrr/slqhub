@@ -1,7 +1,7 @@
 /**
  * @name txsp
  * @desc 腾讯视频净化
- * @author ZenMoFiShi，axkrr
+ * @author @ZenMoFiShi,@axkrr
  * @update 2026-11-01
 */
 
