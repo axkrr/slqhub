@@ -5,8 +5,7 @@
  * @update 2026-11-21
 */
 
-// 无时间窗口；写盘受 MIN_WRITE_INTERVAL 节流，仅首次或令牌变化时通知
-
+// 写盘节流
 const ROOT_KEY = "ComponentService";
 const DONE_KEY = "CU_done_at";
 const MIN_WRITE_INTERVAL = 3 * 60 * 1000;
@@ -48,7 +47,7 @@ function readCookieField(cookie, name) {
     return m ? m[1].replace(/^"|"$/g, "") : "";
 }
 
-// 令牌优先级：ecs_token > SHAREJSESSIONID > JSESSIONID
+// 令牌优先级
 function extractToken(cookie) {
     const ecs = readCookieField(cookie, "ecs_token");
     if (ecs) return "ecs:" + ecs;
@@ -62,7 +61,7 @@ function extractToken(cookie) {
     return "";
 }
 
-// 无登录态字段的匿名请求直接跳过
+// 跳过匿名请求
 function hasLoginCookie(cookie) {
     return ECS_TOKEN_RE.test(cookie) || SESSION_RE.test(cookie);
 }
@@ -84,7 +83,7 @@ function readSaved() {
     };
 }
 
-// 只覆盖 Cookie 与 UpdatedAt，其它键原样保留
+// 只改Cookie字段
 function saveCookie(root, cookie) {
     if (!root.ChinaUnicom) root.ChinaUnicom = {};
     if (!root.ChinaUnicom.Settings) root.ChinaUnicom.Settings = {};
@@ -119,10 +118,10 @@ function capture() {
     if (firstTime) {
         const content = ECS_TOKEN_RE.test(cookie)
             ? "已写入 BoxJS：ComponentService.ChinaUnicom.Settings.Cookie"
-            : "仅捕获到 JSESSIONID，建议在 App 首页再刷新一次";
-        notify("联通", "Cookie 抓取成功", content);
+            : "仅捕获到JSESSIONID，建议在App首页再刷新一次";
+        notify("联通", "Cookie抓取成功", content);
     } else if (tokenChanged) {
-        notify("联通", "Cookie 已自动更新", "检测到登录态变化，已同步到 BoxJS");
+        notify("联通", "Cookie已自动更新", "检测到登录态变化，已同步到BoxJS");
     }
 }
 
