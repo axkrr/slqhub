@@ -3,7 +3,7 @@
  * @desc dilkan净化
  * @author @axkrr
  * @update 2026-11-28
- */
+*/
 
 var AD_KEYS = ["welcome", "user_center_header", "user_center_footer", "dialog_ad", "dialog_messenge",
                "afterElan", "selecttvElan", "footerElan"];
