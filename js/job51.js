@@ -1,5 +1,5 @@
 /**
- * @name job51_pure
+ * @name job51
  * @desc 前程无忧净化
  * @author @axkrr
  * @update 2026-12-01
