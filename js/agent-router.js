@@ -4,49 +4,6 @@
  * @author @ddgksf2013,@axkrr
  * @update 2026-12-01
  */
-/**
- * AgentRouter 自动签到（Quantumult X / Loon / Surge / Node.js）
- * 站点：https://agentrouter.org/register?aff=cc9p
- * 脚本：https://github.com/ddgksf2013/Scripts/raw/master/agentrouter_checkin.js
- *
- * 原理：POST /api/user/login 使用账号密码登录；登录本身会触发每日签到。
- * 登录后继续请求 /api/log/self/，确认当天存在签到日志。
- *
- * WAF 回退：agentrouter.org 偶发返回 HTTP 200 + text/html 的阿里云滑块页。
- * 同一套 New API 后端另有 https://ps.air-outer.com 与 https://www.agentrouter.org 两个入口，
- * session cookie 跨域互通、接口路径一致，脚本被 WAF 拦截（或连接失败）时自动切换重试。
- * 自定义 AGENTROUTER_BASE_URL 为其它域名时不启用回退。
- *
- * 配置方式一（最简单）：直接填写下面的 CONFIG。
- * 单账号：account: "邮箱#密码"
- * 多账号：accounts: [{ name: "甲", account: "a@x.com#pwdA" }, ...]
- *
- * 配置方式二（持久化存储，优先级高于 CONFIG）：
- * AGENTROUTER_ACCOUNT  = 邮箱#密码
- * AGENTROUTER_ACCOUNTS = [{"name":"甲","account":"a@x.com#pwdA"}]
- * AGENTROUTER_BASE_URL = https://agentrouter.org
- * AGENTROUTER_TIMEOUT  = 可选；单次请求超时秒数，默认 20
- * AGENTROUTER_VERIFY_LOG = 可选；true/false，默认 true
- * 可用同目录 agentrouter.boxjs.json 将以上变量导入 BoxJS 图形化管理。
- *
- * 定时任务示例（本地文件名按实际情况修改）：
- * Quantumult X [task_local]
- * 0 9 * * * https://github.com/ddgksf2013/Scripts/raw/master/agentrouter_checkin.js, tag=AgentRouter 签到, enabled=true
- *
- * Surge [Script]
- * AgentRouter = type=cron,cronexp="0 9 * * *",script-path=https://github.com/ddgksf2013/Scripts/raw/master/agentrouter_checkin.js,timeout=120
- *
- * Loon 3.5.1 (983)+ [Script]
- * cron "0 9 * * *" then script("https://github.com/ddgksf2013/Scripts/raw/master/agentrouter_checkin.js") with tag="AgentRouter 签到", timeout=120
- *
- * Loon 旧语法 [Script]
- * cron "0 9 * * *" script-path=https://github.com/ddgksf2013/Scripts/raw/master/agentrouter_checkin.js,tag=AgentRouter 签到,timeout=120,enable=true
- *
- * Node.js（直接读取上方 CONFIG，不读取环境变量）
- * node agentrouter_checkin.js
- *
- * 无需 MITM。账号密码仅发送给 CONFIG.baseUrl 指定的站点及其同后端备用入口。
- */
 
 const CONFIG = {
   account: "", // 例："name@example.com#your_password"
