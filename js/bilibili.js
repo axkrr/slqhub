@@ -1,7 +1,7 @@
 /**
  * @name 哔哩哔哩
  * @desc cookie
- * @author axkrr
+ * @author @axkrr
  * @update 2026-09-18
 */
 
