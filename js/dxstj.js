@@ -1,7 +1,7 @@
 /**
  * @name dxstj
  * @desc 大学搜题酱净化
- * @author axkrr
+ * @author @axkrr
  * @update 2026-05-18
 */
 
