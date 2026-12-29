@@ -1,6 +1,6 @@
 /**
- * @name dilkan_ios_clean
- * @desc Dilkan iOS端净化
+ * @name dilkan
+ * @desc dilkan净化
  * @author axkrr
  * @update 2026-11-28
  */
