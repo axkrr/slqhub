@@ -1,15 +1,12 @@
 /**
  * @name agentrouter_checkin
- * @desc agent-router自动签到
+ * @desc AgentRouter 自动签到（Quantumult X / Loon / Surge / Node.js）
  * @author @ddgksf2013,@axkrr
- * @update 2026-12-01
- */
-
+ * @update 2026-12-28
+*/
 const CONFIG = {
-  account: "", // 例："name@example.com#your_password"
+  account: "", // 邮箱#密码
   accounts: [
-    // { name: "账号1", account: "a@example.com#password" },
-    // 兼容：{ name: "账号2", email: "b@example.com", password: "password" },
   ],
   baseUrl: "https://agentrouter.org",
   timeoutSeconds: 20,
@@ -254,16 +251,16 @@ function applyNetworkOptions(request, runtime) {
     return request;
   }
 
-  // Node 使用下方原生 http/https 请求，不需要代理工具的专用参数。
+  // Node原生http
   if (isNode() && typeof $httpClient === "undefined") return request;
 
   request["auto-redirect"] = true;
   request["auto-cookie"] = false;
   if (isLoon()) {
-    // Loon 的 timeout 单位是毫秒。
+    // Loon毫秒
     request.timeout = runtime.timeoutSeconds * 1000;
   } else {
-    // Surge（以及大多数兼容 $httpClient 的工具）的单位是秒。
+    // Surge秒
     request.timeout = runtime.timeoutSeconds;
     request["full-header-mode"] = true;
   }
@@ -344,7 +341,7 @@ function nodeRequest(options, runtime, redirectCount, inheritedSetCookies) {
 
     const currentUrl = new URL(options.url);
     const nextUrl = new URL(location, currentUrl);
-    // 登录请求包含明文密码，禁止跟随跨站重定向，避免凭据被转发到其他站点。
+    // 禁止跨站重定向
     if (nextUrl.origin !== currentUrl.origin) {
       throw new Error("为保护账号密码，已拒绝跨站重定向至 " + nextUrl.origin);
     }
@@ -445,8 +442,7 @@ function requestOnce(options, runtime) {
   });
 }
 
-// 同一套 New API 后端的备用入口：session cookie 跨域互通，接口路径一致。
-// 主入口被阿里云 WAF 弹滑块时（HTTP 200 + text/html），自动切到备用入口重试。
+// WAF切备用域
 const ENTRY_FALLBACK_URLS = ["https://ps.air-outer.com", "https://www.agentrouter.org"];
 
 function isAgentRouterHost(baseUrl) {
@@ -497,13 +493,13 @@ function request(options, runtime) {
   const allEntries = runtime.entryUrls && runtime.entryUrls.length
     ? runtime.entryUrls
     : buildEntryUrls(runtime.baseUrl);
-  // 排序：上次请求成功的域名排最前，避免每个请求都从被 WAF 拦截的入口重新试错。
+  // 上次成功域优先
   const candidates = [runtime.baseUrl].concat(
     allEntries.filter(function (url) {
       return url !== runtime.baseUrl;
     })
   );
-  // 本轮请求的起始域名；切换入口时都从它改写，避免用已被改过的 baseUrl 再算一次。
+  // 本轮起始域
   const origin = runtime.baseUrl;
   let index = 0;
 
@@ -572,7 +568,7 @@ function extractCookieHeader(headers) {
   headerValues(headers, "set-cookie").forEach(function (rawValue) {
     String(rawValue)
       .split(/\r?\n/)
-      // 不在 Expires=Wed, 09 Jun ... 的逗号处误切分。
+      // 避开Expires逗号
       .reduce(function (parts, line) {
         return parts.concat(line.split(/,(?=\s*[^;,\s]+=)/));
       }, [])
