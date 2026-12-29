@@ -1,7 +1,7 @@
 /**
  * @name installapp
  * @desc IPATool辅助安装IPA工具
- * @author githubdulong
+ * @author @githubdulong
  * @update 2026-05-18
 */
 
