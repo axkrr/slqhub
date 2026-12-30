@@ -2,7 +2,7 @@
  * @name hlzh
  * @desc 航旅纵横净化
  * @author @axkrr
- * @update 2026-05-18
+ * @update 2026-12-30
 */
 
 let body = $response.body;
@@ -22,6 +22,7 @@ if (body) {
             }
             if (obj.bannerList) obj.bannerList = [];
             body = JSON.stringify(obj);
+            console.log("[航旅纵横] 已清空广告位");
         }
     } catch (e) {
         console.log("航旅纵横脚本解析失败");
