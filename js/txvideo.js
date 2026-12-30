@@ -2,7 +2,7 @@
  * @name txsp
  * @desc 腾讯视频净化
  * @author @ZenMoFiShi,@axkrr
- * @update 2026-11-01
+ * @update 2026-12-30
 */
 
 (() => {
