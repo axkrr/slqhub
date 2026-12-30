@@ -142,7 +142,7 @@ const notify = (title, message) => {
         const c = _ctx();
         if (typeof c?.notify === "function") c.notify({ title, body: message });
     } catch {
-        console.log("[TF-Relay] notification unavailable");
+        console.log("[TestFlight] 通知不可用");
     }
 };
 
@@ -172,8 +172,7 @@ const DETAIL_CONCURRENCY = 10;
 const POLICY = "v8-single-trigger-official-detail-order";
 
 const logError = error =>
-    console.log(
-        "[TF-Relay] catch " +
+    console.log("[TestFlight] 异常 " +
             String(error?.message || error)
                 .replace(/https?:\/\/\S+/g, "[URL]")
                 .replace(
@@ -1721,28 +1720,28 @@ const rejectControlPath = req => {
 const parseAccountImport = () => {
     let body;
     try { body = exactParse($request.body || ""); }
-    catch { throw importError(400, "invalid_request", "请求正文必须是 JSON 对象"); }
+    catch { throw importError(400, "invalid_request", "请求正文必须是JSON对象"); }
     if (!importObject(body) || Object.keys(body).some(name => !["ck", "amd", "guid", "device", "appleId", "kbSync"].includes(name)))
-        throw importError(400, "invalid_request", "只接受 CK、AMD、GUID、kbSync 和可选设备、账号标识");
+        throw importError(400, "invalid_request", "只接受CK、AMD、GUID、kbSync和可选设备、账号标识");
     const { ck, amd, guid } = body;
     if (!importObject(ck) || !importText(ck.storeFrontIdentifier) || !importObject(ck.storeCookies) || !Object.keys(ck.storeCookies).length)
-        throw importError(400, "invalid_request", "CK 缺少商店 Cookie 或完整 storefront");
+        throw importError(400, "invalid_request", "CK缺少商店Cookie或完整storefront");
     let identity;
     try { identity = dsid(ck.dsId); }
-    catch { throw importError(400, "invalid_request", "CK 缺少有效的精确 DSID"); }
+    catch { throw importError(400, "invalid_request", "CK缺少有效的精确DSID"); }
     if (Object.entries(ck.storeCookies).some(([name, value]) => !importText(name) || !importText(value)))
-        throw importError(400, "invalid_request", "商店 Cookie 必须是非空字符串映射");
+        throw importError(400, "invalid_request", "商店Cookie必须是非空字符串映射");
     const cookieDSID = header(ck.storeCookies, "X-Dsid");
     if (cookieDSID && cookieDSID !== identity)
-        throw importError(400, "invalid_request", "Cookie 与 DSID 不一致");
+        throw importError(400, "invalid_request", "Cookie与DSID不一致");
     if (!importObject(amd) || !importText(amd.machine) || (amd.oneTimePassword !== undefined && !importText(amd.oneTimePassword)))
-        throw importError(400, "invalid_request", "AMD 缺少有效的 machine 值");
+        throw importError(400, "invalid_request", "AMD缺少有效的machine值");
     if (guid !== undefined && (typeof guid !== "string" || !/^(?:[0-9a-f]{12}|[0-9a-f]{8}-[0-9a-f]{16})$/i.test(guid)))
-        throw importError(400, "invalid_request", "GUID 格式不正确");
+        throw importError(400, "invalid_request", "GUID格式不正确");
     if (body.kbSync !== undefined && (typeof guid !== "string" || !/^[0-9a-f]{12}$/i.test(guid) ||
             typeof body.kbSync !== "string" || body.kbSync.length < 4 || body.kbSync.length > 16384 ||
             !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(body.kbSync)))
-        throw importError(400, "invalid_request", "kbSync 必须是与本次 GUID、DSID 匹配的 Base64 下载凭据");
+        throw importError(400, "invalid_request", "kbSync必须是与本次GUID、DSID匹配的Base64下载凭据");
     if (body.appleId !== undefined && !importText(body.appleId))
         throw importError(400, "invalid_request", "账号标识不能为空");
     return { ...body, identity };
@@ -1783,7 +1782,7 @@ const resolveImportDevice = body => {
     const profile = { ...fallback, ...template, ...supplied, deviceVendorId: device };
     const headers = importDeviceHeaders(device, supplied?.headers, fallback?.headers);
     if (!importText(profile.deviceModel) || !importText(profile.deviceName) || !header(headers, "User-Agent"))
-        throw importError(409, "device_required", "缺少设备型号、名称或已验证的 TestFlight User-Agent");
+        throw importError(409, "device_required", "缺少设备型号、名称或已验证的TestFlight User-Agent");
     return { device, owner, profile, headers, supplied, fallback };
 };
 
@@ -1797,7 +1796,7 @@ const importStoreAccount = async req => {
     const response = await send({ ...req, publicHeaders }, materials, clientInterfacePath(req, "authenticate"), "POST", request, false);
     const payload = clientResponse(req, "authenticate", response);
     if (!usableAuth(payload) || !importText(payload.data.accountId) || !importText(payload.data.sessionId))
-        throw importError(422, "authentication_required", "商店凭据未取得有效 TF 会话，或需要确认条款");
+        throw importError(422, "authentication_required", "商店凭据未取得有效TF会话，或需要确认条款");
     const previous = latestAccountContexts().find(value => value.dsId === body.identity);
     if (previous?.accountId && previous.accountId !== payload.data.accountId)
         throw importError(409, "account_conflict", "新会话与已登记账号身份不一致");
@@ -1821,9 +1820,9 @@ const handleAccountImport = async req => {
         if (typeof error?.status === "number" && typeof error.code === "string")
             return controlReply(error.status, { error: { code: error.code, message: error.message } });
         if (error?.code === "HTTP_TIMEOUT")
-            return controlReply(504, { error: { code: "upstream_timeout", message: "创建 TF 会话超时" } });
+            return controlReply(504, { error: { code: "upstream_timeout", message: "创建TF会话超时" } });
         if (error?.response)
-            return controlReply(422, { error: { code: "authentication_failed", message: "商店凭据未通过 TF 认证" } });
+            return controlReply(422, { error: { code: "authentication_failed", message: "商店凭据未通过TF认证" } });
         return controlReply(502, { error: { code: "import_failed", message: "账号导入未完成，请重试" } });
     }
 };
@@ -2019,7 +2018,7 @@ const managedAccountIndex = ctx => {
 
 const scheduledReportKey = key("maintenance-refresh", "latest");
 const readScheduledReport = () => collection(STORAGE_KEYS.tasks).records[scheduledReportKey] || null;
-const logScheduledRefresh = (event, fields) => console.log("[TF refresh] " + JSON.stringify({ event, ...fields }));
+const logScheduledRefresh = (event, fields) => console.log("[TestFlight] 定时刷新 " + JSON.stringify({ event, ...fields }));
 const saveScheduledReport = (report, initial = false) => {
     if (!initial && readScheduledReport()?.id !== report.id) return;
     mergeRecords(STORAGE_KEYS.tasks, { [scheduledReportKey]: report });
@@ -2027,9 +2026,9 @@ const saveScheduledReport = (report, initial = false) => {
 const scheduledFailure = error => {
     const status = typeof error?.response?.status === "number" ? error.response.status : null;
     if (error?.code === "account_changed") return { code: "account_changed", status: 409, message: "账号材料已变化，本轮未覆盖新上下文" };
-    if (error?.code === "HTTP_TIMEOUT") return { code: "upstream_timeout", status, message: "TF 会话刷新超时，账号及缓存已保留" };
-    if (status === 401 || status === 403) return { code: "authentication_failed", status, message: "当前材料未通过 TF 认证，账号及缓存已保留" };
-    return { code: "refresh_failed", status, message: "TF 会话刷新未完成，账号及缓存已保留" };
+    if (error?.code === "HTTP_TIMEOUT") return { code: "upstream_timeout", status, message: "TF会话刷新超时，账号及缓存已保留" };
+    if (status === 401 || status === 403) return { code: "authentication_failed", status, message: "当前材料未通过TF认证，账号及缓存已保留" };
+    return { code: "refresh_failed", status, message: "TF会话刷新未完成，账号及缓存已保留" };
 };
 const refreshScheduledAccount = async (ctx, task, report) => {
     logScheduledRefresh("account-start", { runId: report.id, taskId: task.id, dsId: task.dsId, attempt: 1 });
@@ -2090,15 +2089,15 @@ const resetControl = () => {
     if (controlBody(["confirm"]).confirm !== true)
         throw importError(400, "confirmation_required", "请确认清空全部中转数据");
     const names = [...Object.values(STORAGE_KEYS), "tf.management.device", "tf.management.token"];
-    console.log("[TF reset] start");
+    console.log("[TestFlight] 重置开始");
     for (const name of names) {
         storage.remove(name);
         if (storage.get(name) != null) {
-            console.log("[TF reset] failed");
+            console.log("[TestFlight] 重置失败");
             throw importError(503, "storage_failed", "中转数据未全部清空，请重试");
         }
     }
-    console.log("[TF reset] complete");
+    console.log("[TestFlight] 重置完成");
     return controlReply(200, { data: { reset: true } });
 };
 const initializeControl = () => {
@@ -2117,27 +2116,27 @@ const initializeControl = () => {
     const profile = { deviceVendorId: device, deviceModel: previous?.deviceModel || configured?.deviceModel || body.device.deviceModel,
         deviceName: previous?.deviceName || configured?.deviceName || body.device.deviceName, headers };
     if (!importText(profile.deviceModel) || !importText(profile.deviceName) || !header(headers, "User-Agent"))
-        throw importError(400, "invalid_request", "设备资料缺少型号、名称或 TestFlight User-Agent");
+        throw importError(400, "invalid_request", "设备资料缺少型号、名称或TestFlight User-Agent");
     saveControl("tf.management.device", profile);
     return controlReply(200, { data: { initialized: true, client } });
 };
 
 const controlRoutes = [
     { method: "POST", path: /^\/api\/v1\/control\/reset$/, callback: req => handleControl(req, resetControl) },
-    { method: "*", path: /^\/api\/v1\/control\/reset$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 POST 重置中转" } }, { Allow: "POST" }) }) },
+    { method: "*", path: /^\/api\/v1\/control\/reset$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用POST重置中转" } }, { Allow: "POST" }) }) },
     { method: "POST", path: /^\/api\/v1\/maintenance\/refresh$/, callback: req => handleControl(req, async () => controlReply(200, { data: await runScheduledRefresh("control") })) },
     { method: "GET", path: /^\/api\/v1\/maintenance\/refresh$/, callback: req => handleControl(req, () => controlReply(200, { data: readScheduledReport() })) },
-    { method: "*", path: /^\/api\/v1\/maintenance\/refresh$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 POST 执行或 GET 读取定时刷新任务" } }, { Allow: "GET, POST" }) }) },
+    { method: "*", path: /^\/api\/v1\/maintenance\/refresh$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用POST执行或GET读取定时刷新任务" } }, { Allow: "GET, POST" }) }) },
     { method: "GET", path: /^\/api\/v1\/control\/status$/, callback: req => handleControl(req, controlStatus) },
     { method: "POST", path: /^\/api\/v1\/control\/initialize$/, callback: req => handleControl(req, initializeControl) },
     { method: "POST", path: /^\/api\/v1\/store-accounts\/import$/, callback: async req => ({ response: await handleAccountImport(req) }) },
     { method: "GET", path: /^\/api\/v1\/store-accounts$/, callback: req => handleControl(req, listStoreAccounts) },
     { method: "POST", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}\/refresh$/, callback: req => handleControl(req, refreshStoreAccount) },
     { method: "DELETE", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}$/, callback: req => handleControl(req, deleteStoreAccount) },
-    { method: "*", path: /^\/api\/v1\/store-accounts\/import$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 POST 导入账号" } }, { Allow: "POST" }) }) },
-    { method: "*", path: /^\/api\/v1\/store-accounts$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 GET 读取账号" } }, { Allow: "GET" }) }) },
-    { method: "*", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}\/refresh$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 POST 刷新账号" } }, { Allow: "POST" }) }) },
-    { method: "*", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用 DELETE 删除账号" } }, { Allow: "DELETE" }) }) },
+    { method: "*", path: /^\/api\/v1\/store-accounts\/import$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用POST导入账号" } }, { Allow: "POST" }) }) },
+    { method: "*", path: /^\/api\/v1\/store-accounts$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用GET读取账号" } }, { Allow: "GET" }) }) },
+    { method: "*", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}\/refresh$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用POST刷新账号" } }, { Allow: "POST" }) }) },
+    { method: "*", path: /^\/api\/v1\/store-accounts\/[a-f0-9]{24}$/, callback: () => ({ response: controlReply(405, { error: { code: "method_not_allowed", message: "请使用DELETE删除账号" } }, { Allow: "DELETE" }) }) },
     { method: "*", path: /^\/api/i, callback: () => ({ response: controlReply(404, { error: { code: "not_found", message: "账号控制接口不存在" } }) }) },
 ];
 
@@ -2146,9 +2145,9 @@ const MIN_CLIENT_VERSION = "4.4.1";
 const storedClientVersion = () => storage.readJSON(CLIENT_PROTOCOL_KEY)?.version ?? MIN_CLIENT_VERSION;
 const clientVersionParts = value => {
     if (typeof value !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value))
-        throw clientProtocolError("client_version_invalid", "无法确认 TestFlight 版本，请从 Scripting 重新读取");
+        throw clientProtocolError("client_version_invalid", "无法确认TestFlight版本，请从Scripting重新读取");
     const parts = value.split(".").map(Number);
-    if (!parts.every(Number.isSafeInteger)) throw clientProtocolError("client_version_invalid", "TestFlight 版本号无效");
+    if (!parts.every(Number.isSafeInteger)) throw clientProtocolError("client_version_invalid", "TestFlight版本号无效");
     return parts;
 };
 const compareClientVersions = (left, right) => {
@@ -2162,7 +2161,7 @@ const clientProtocolError = (code, message) => Object.assign(new Error(message),
 const assertClientVersion = version => {
     clientVersionParts(version);
     if (compareClientVersions(version, MIN_CLIENT_VERSION) < 0)
-        throw clientProtocolError("client_version_unsupported", "请将 TestFlight 更新至 4.4.1 或更高版本");
+        throw clientProtocolError("client_version_unsupported", "请将TestFlight更新至4.4.1或更高版本");
 };
 const CLIENT_INTERFACES = {
     authenticate: [{ since: "4.4.1", version: "v1", method: "POST", path: /^\/session\/authenticate$/, suffix: "session/authenticate",
@@ -2188,7 +2187,7 @@ const resolveClientInterfaces = (version, definitions = CLIENT_INTERFACES) => {
     return Object.fromEntries(Object.entries(definitions).map(([purpose, variants]) => {
         const selected = variants.filter(item => compareClientVersions(version, item.since) >= 0)
             .reduce((latest, item) => !latest || compareClientVersions(item.since, latest.since) > 0 ? item : latest, null);
-        if (!selected) throw clientProtocolError("client_interface_missing", "当前 TestFlight 版本缺少已支持的接口实现");
+        if (!selected) throw clientProtocolError("client_interface_missing", "当前TestFlight版本缺少已支持的接口实现");
         return [purpose, selected];
     }));
 };
@@ -2198,19 +2197,19 @@ const configureClientProtocol = client => {
     client ??= { version: MIN_CLIENT_VERSION };
     if (!client || typeof client !== "object" || Array.isArray(client) ||
             Object.keys(client).some(name => !["version", "build"].includes(name)))
-        throw clientProtocolError("client_version_invalid", "请由 Scripting 提交当前 TestFlight 版本");
+        throw clientProtocolError("client_version_invalid", "请由Scripting提交当前TestFlight版本");
     clientVersionParts(client.version);
     if (client.build !== undefined && (typeof client.build !== "string" || !/^[0-9]+(?:\.[0-9]+)*$/.test(client.build)))
-        throw clientProtocolError("client_version_invalid", "TestFlight 构建号无效");
+        throw clientProtocolError("client_version_invalid", "TestFlight构建号无效");
     const info = { version: client.version, ...(client.build === undefined ? {} : { build: client.build }) };
     if (JSON.stringify(storage.readJSON(CLIENT_PROTOCOL_KEY)) !== JSON.stringify(info) && !storage.writeJSON(CLIENT_PROTOCOL_KEY, info))
-        throw importError(503, "storage_failed", "无法保存 TestFlight 版本，请重试");
+        throw importError(503, "storage_failed", "无法保存TestFlight版本，请重试");
     assertClientVersion(info.version);
     return info;
 };
 const clientInterfacePath = (req, purpose, accountId, suffix) => {
     const implementation = clientInterfaces(req)[purpose];
-    if (!implementation) throw clientProtocolError("client_interface_missing", "未登记 TestFlight 接口");
+    if (!implementation) throw clientProtocolError("client_interface_missing", "未登记TestFlight接口");
     return accountId === undefined ? "/" + implementation.version + "/" + implementation.suffix
         : accountRoute(accountId, suffix || implementation.suffix, implementation.version);
 };
@@ -2221,7 +2220,7 @@ const routeClientRequest = req => {
     if (!Object.values(CLIENT_INTERFACES).some(variants => variants.some(matches))) return;
     const selected = Object.entries(implementations).find(([, item]) => matches(item));
     if (!selected || req.version !== selected[1].version)
-        throw clientProtocolError("client_interface_unsupported", "此接口版本不属于当前 TestFlight 协议，请更新客户端后重试");
+        throw clientProtocolError("client_interface_unsupported", "此接口版本不属于当前TestFlight协议，请更新客户端后重试");
     req.operation = selected[0];
     return selected[1].callback(req);
 };
@@ -2248,13 +2247,13 @@ const main = async function () {
         const response = await routeRequest(req)
         if (response) {
             if (response.response?.status === 426)
-                notify("TestFlight 中转：版本不支持", exactParse(response.response.body).error?.message || "请检查 TestFlight 版本，最低支持 4.4.1");
+                notify("TestFlight中转：版本不支持", exactParse(response.response.body).error?.message || "请检查TestFlight版本，最低支持4.4.1");
             return finish(response)
         }
 
         finish(await forwardRequest(req))
     } catch (error) {
-        if (error?.status === 426) notify("TestFlight 中转：版本不支持", error.message);
+        if (error?.status === 426) notify("TestFlight中转：版本不支持", error.message);
         logError(error);
         finish(this.$request ? { response: createErrorResponse(error) } : undefined);
     }
@@ -2263,7 +2262,7 @@ const main = async function () {
 export default async function (ctx) {
     globalThis.__tfCtx = ctx;
 
-    console.log("[TF-Relay] entry " + (ctx.request ? ctx.request.method + " " + ctx.request.url : "schedule"));
+    console.log("[TestFlight] 入口 " + (ctx.request ? ctx.request.method + " " + ctx.request.url : "schedule"));
 
     const env = ctx.env || {};
     if (env.timeout) globalThis.$argument = JSON.stringify({ timeout: Number(env.timeout) });
@@ -2298,7 +2297,7 @@ export default async function (ctx) {
                 }),
             };
         }
-        console.log("[TF-Relay] entry error: " + (error && error.message ? error.message : String(error)));
+        console.log("[TestFlight] 入口异常 " + (error && error.message ? error.message : String(error)));
     }
 
     // 不return即放行，客户端报连接中断
