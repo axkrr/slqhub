@@ -2,13 +2,15 @@
  * @name dxstj
  * @desc 大学搜题酱净化
  * @author @axkrr
- * @update 2026-05-18
+ * @update 2026-12-30
 */
 
 let body = $response.body;
 if (body) {
     let obj = JSON.parse(body);
     let url = $request.url;
+
+    console.log("[大学搜题酱] 开始净化 " + url.split("?")[0]);
 
     // 保留依赖旧接口
     if (url.indexOf("init/config/init") !== -1) {
