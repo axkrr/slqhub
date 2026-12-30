@@ -44,7 +44,7 @@ const auth = '';
 })()
     .catch((err) => notifyMsg.push(`错误: ${err}`) && $.error(err))
     .finally(async () => {
-        console.log("[携程] 完成 " + notifyMsg.join(' / '));
+        console.log("[携程] 完成" + notifyMsg.join(' / '));
         if (notifyMsg.length) {
             try {
                 $.msg(`携程旅行`, ``, notifyMsg.join('\n'))
@@ -71,7 +71,7 @@ function Checkin(key) {
     const t0 = Date.now();
     return $.http.post(opts)
         .then((resp) => {
-            console.log("[携程] 签到请求 状态" + (resp.statusCode || resp.status) + " 耗时" + (Date.now() - t0) + "ms");
+            console.log("[携程] 签到请求状态" + (resp.statusCode || resp.status) + "耗时" + (Date.now() - t0) + "ms");
             $.debug(`Receive checkin request response:`, $.toStr(resp))
             resp.body = JSON.parse(resp.body?.startsWith('{') && resp.body || '{}');
             if (resp.body.code == 0) {
@@ -85,7 +85,7 @@ function Checkin(key) {
             }
         })
         .catch((err) => {
-            console.log("[携程] 签到请求失败 " + (err && err.message || err));
+            console.log("[携程] 签到请求失败" + (err && err.message || err));
             $.error(`Send checkin request error:`, err);
             return `签到错误`
         })
@@ -104,7 +104,7 @@ function Points(key) {
     const t0 = Date.now();
     return $.http.post(opts)
         .then((resp) => {
-            console.log("[携程] 积分请求 状态" + (resp.statusCode || resp.status) + " 耗时" + (Date.now() - t0) + "ms");
+            console.log("[携程] 积分请求状态" + (resp.statusCode || resp.status) + "耗时" + (Date.now() - t0) + "ms");
             $.debug(`Receive points request response:`, $.toStr(resp))
             resp.body = JSON.parse(resp.body?.startsWith('{') && resp.body || '{}');
             if (resp.body.isLogin) {
@@ -112,7 +112,7 @@ function Points(key) {
             }
         })
         .catch((err) => {
-            console.log("[携程] 积分请求失败 " + (err && err.message || err));
+            console.log("[携程] 积分请求失败" + (err && err.message || err));
             $.error(`Send points request error:`, err)
             return `总积分: 查询错误`
         })

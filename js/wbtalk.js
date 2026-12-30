@@ -79,7 +79,7 @@ $.interval_time = wb_request_time * 1 || 3000;
   const total = $.totals;
   console.log(`[微博超话] 签到结束，新签${total.success}，已签${total.already}，失败${total.fail}`);
 })().catch(e => {
-  console.log('[微博超话] 执行异常 ' + (e && e.message ? e.message : e));
+  console.log('[微博超话] 执行异常' + (e && e.message ? e.message : e));
   $.logErr(e);
 }).finally(() => { console.log('[微博超话] 结束'); $.done(); });
 

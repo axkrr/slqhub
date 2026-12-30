@@ -23,12 +23,12 @@ function mask(v) { return MASK && v ? `${v.slice(0, 6)}***(${v.length})` : v; }
 function cut(s, n) { n = n || 160; return String(s == null ? "" : s).replace(/\s+/g, " ").slice(0, n); }
 
 (async function main() {
-  $.log("", `🔔 ${$.name} 开始 · 环境=${$.getEnv() || "Egern/其他"} · 单请求超时=${REQ_TIMEOUT_SEC}s（实际传参 ${reqTimeout()}）`);
+  $.log("", `🔔 ${$.name}开始 · 环境=${$.getEnv() || "Egern/其他"} · 单请求超时=${REQ_TIMEOUT_SEC}s（实际传参${reqTimeout()}）`);
 
   const raw = $.getdata(TOKEN_KEY);
   if (!raw) {
-    $.msg($.name, "❌ 读不到 " + TOKEN_KEY,
-      "当前App的持久化存储里没有这个变量。Surge与Egern的存储互不相通，必须在当前App里重新抓一次（打开微博 -> 我的 触发users/show）。");
+    $.msg($.name, "❌ 读不到" + TOKEN_KEY,
+      "当前App的持久化存储里没有这个变量。Surge与Egern的存储互不相通，必须在当前App里重新抓一次（打开微博 -> 我的触发users/show）。");
     return finish();
   }
 
@@ -44,7 +44,7 @@ function cut(s, n) { n = n || 160; return String(s == null ? "" : s).replace(/\s
     return finish();
   }
 
-  $.log(`token: ${list.length} 个账号`);
+  $.log(`token: ${list.length}个账号`);
   for (const item of list) {
     try {
       await handleOne(item);
@@ -77,7 +77,7 @@ async function handleOne(item) {
     return;
   }
   let user = null;
-  try { user = JSON.parse(info.data); } catch (e) { $.log("用户信息解析失败 " + cut(e, 120)); }
+  try { user = JSON.parse(info.data); } catch (e) { $.log("用户信息解析失败" + cut(e, 120)); }
   if (!user || user.errno) {
     $.msg($.name, `[${uid}] ❌ 用户信息异常，请重新抓token`, cut(info.data));
     return;

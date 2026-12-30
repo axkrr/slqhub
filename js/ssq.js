@@ -109,7 +109,7 @@ function checkssq() {
           blue +
           "\n奖池：" +
           poolmoney +
-          "万元\n一等奖 " +
+          "万元\n一等奖" +
           content;
       }
       $.notify("彩票查询", name, detail);
@@ -239,7 +239,7 @@ function checkqlc() {
           date + "\n红球：" + red + "\n蓝球：" + blue + "\n信息暂未更新";
       } else {
         var detail =
-          date + "\n红球：" + red + "\n蓝球：" + blue + "\n一等奖 " + content;
+          date + "\n红球：" + red + "\n蓝球：" + blue + "\n一等奖" + content;
       }
       $.notify("彩票查询", name, detail);
       $.log(name + "\n" + detail);
@@ -443,7 +443,7 @@ function API(name = "untitled", debug = false) {
             {
               flag: "wx",
             },
-            (err) => console.log("[彩票] 缓存写入失败 " + err)
+            (err) => console.log("[彩票] 缓存写入失败" + err)
           );
         }
         this.root = {};
@@ -456,7 +456,7 @@ function API(name = "untitled", debug = false) {
             {
               flag: "wx",
             },
-            (err) => console.log("[彩票] 缓存写入失败 " + err)
+            (err) => console.log("[彩票] 缓存写入失败" + err)
           );
           this.cache = {};
         } else {
@@ -478,7 +478,7 @@ function API(name = "untitled", debug = false) {
           {
             flag: "w",
           },
-          (err) => console.log("[彩票] 缓存写入失败 " + err)
+          (err) => console.log("[彩票] 缓存写入失败" + err)
         );
         this.node.fs.writeFileSync(
           "root.json",
@@ -486,7 +486,7 @@ function API(name = "untitled", debug = false) {
           {
             flag: "w",
           },
-          (err) => console.log("[彩票] 缓存写入失败 " + err)
+          (err) => console.log("[彩票] 缓存写入失败" + err)
         );
       }
     }

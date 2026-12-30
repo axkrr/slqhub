@@ -49,7 +49,7 @@ const body = `<?xml version="1.0" encoding="UTF-8"?>
 </plist>`;
 
 // qx返回格式
-console.log("[installapp] 已生成 " + bundleId + " " + displayVersion);
+console.log("[installapp] 已生成" + bundleId + " " + displayVersion);
 console.log("[installapp] 结束");
 $done({
     response: {

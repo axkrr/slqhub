@@ -762,7 +762,7 @@
       }
       $done(r ? { body: r } : {});
     } catch (e) {
-      console.log("[腾讯视频] 处理异常 " + e);
+      console.log("[腾讯视频] 处理异常" + e);
       $done({});
     }
   }

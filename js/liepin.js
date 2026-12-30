@@ -119,23 +119,23 @@ function closePushSetting(url, body) {
         // 必须204
         if (typeof $response === "undefined") {
             if (TRACKERS.some((t) => t.test(s.host))) {
-                console.log("[猎聘] 追踪域" + s.host + " 返回204");
+                console.log("[猎聘] 追踪域" + s.host + "返回204");
                 $done({ response: { status: 204, headers: { "Content-Length": "0" }, body: "" } });
                 return;
             }
             const req = closePushSetting($request.url, $request.body);
-            if (req) { console.log("[猎聘] 已关营销开关 " + s.path); $done({ body: req }); return; }
-            console.log("[猎聘] 请求未命中 " + s.path);
+            if (req) { console.log("[猎聘] 已关营销开关" + s.path); $done({ body: req }); return; }
+            console.log("[猎聘] 请求未命中" + s.path);
             $done({});
             return;
         }
 
         const out = purify($request.url, $response.body);
-        if (!out) { console.log("[猎聘] 响应未命中 " + s.path); $done({}); return; }
-        console.log("[猎聘] 已净化 " + s.path + " 长度" + out.length);
+        if (!out) { console.log("[猎聘] 响应未命中" + s.path); $done({}); return; }
+        console.log("[猎聘] 已净化" + s.path + "长度" + out.length);
         $done({ body: out });
     } catch (e) {
-        console.log("[猎聘] 处理失败 " + e);
+        console.log("[猎聘] 处理失败" + e);
         $done({});
     } finally {
         console.log("[猎聘] 结束");

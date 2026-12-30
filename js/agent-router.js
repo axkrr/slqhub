@@ -166,13 +166,13 @@ function parseAccountArray(value, sourceName) {
     try {
       array = JSON.parse(value);
     } catch (error) {
-      log(sourceName + " 解析失败: " + errorMessage(error));
+      log(sourceName + "解析失败: " + errorMessage(error));
       return [];
     }
   }
 
   if (!Array.isArray(array)) {
-    if (value) log(sourceName + " 必须是 JSON 数组");
+    if (value) log(sourceName + "必须是JSON数组");
     return [];
   }
 
@@ -188,7 +188,7 @@ function collectAccounts() {
   if (storedMulti) {
     const accounts = parseAccountArray(storedMulti, "AGENTROUTER_ACCOUNTS");
     if (accounts.length) {
-      log("已读取持久化多账号配置，共 " + accounts.length + " 个");
+      log("已读取持久化多账号配置，共" + accounts.length + "个");
       return accounts;
     }
     log("持久化多账号配置无有效账号，继续尝试单账号配置");
@@ -205,7 +205,7 @@ function collectAccounts() {
 
   const inlineAccounts = parseAccountArray(CONFIG.accounts, "CONFIG.accounts");
   if (inlineAccounts.length) {
-    log("已读取脚本内多账号配置，共 " + inlineAccounts.length + " 个");
+    log("已读取脚本内多账号配置，共" + inlineAccounts.length + "个");
     return inlineAccounts;
   }
 
@@ -218,8 +218,8 @@ function collectAccounts() {
   }
 
   log(
-    "未检测到有效配置：请填写 CONFIG.account / CONFIG.accounts，" +
-      "或写入 AGENTROUTER_ACCOUNT / AGENTROUTER_ACCOUNTS"
+    "未检测到有效配置：请填写CONFIG.account / CONFIG.accounts，" +
+      "或写入AGENTROUTER_ACCOUNT / AGENTROUTER_ACCOUNTS"
   );
   return [];
 }
@@ -278,7 +278,7 @@ function nodeRequestOnce(options, runtime) {
     }
 
     if (target.protocol !== "http:" && target.protocol !== "https:") {
-      reject(new Error("Node 模式仅支持 HTTP/HTTPS 地址"));
+      reject(new Error("Node模式仅支持HTTP/HTTPS地址"));
       return;
     }
 
@@ -306,7 +306,7 @@ function nodeRequestOnce(options, runtime) {
     );
 
     req.setTimeout(runtime.timeoutSeconds * 1000, function () {
-      req.destroy(new Error("请求超时（" + runtime.timeoutSeconds + " 秒）"));
+      req.destroy(new Error("请求超时（" + runtime.timeoutSeconds + "秒）"));
     });
     req.on("error", function (error) {
       reject(error);
@@ -343,7 +343,7 @@ function nodeRequest(options, runtime, redirectCount, inheritedSetCookies) {
     const nextUrl = new URL(location, currentUrl);
     // 禁止跨站重定向
     if (nextUrl.origin !== currentUrl.origin) {
-      throw new Error("为保护账号密码，已拒绝跨站重定向至 " + nextUrl.origin);
+      throw new Error("为保护账号密码，已拒绝跨站重定向至" + nextUrl.origin);
     }
 
     const nextHeaders = Object.assign({}, options.headers || {});
@@ -389,7 +389,7 @@ function rawRequest(options, runtime) {
       const method = String(options.method || "GET").toLowerCase();
       const clientMethod = $httpClient[method];
       if (typeof clientMethod !== "function") {
-        reject(new Error("当前工具不支持 HTTP 方法: " + method.toUpperCase()));
+        reject(new Error("当前工具不支持HTTP方法: " + method.toUpperCase()));
         return;
       }
       clientMethod(options, function (error, response, data) {
@@ -411,7 +411,7 @@ function rawRequest(options, runtime) {
       return;
     }
 
-    reject(new Error("不支持的脚本环境：缺少 $task.fetch、$httpClient 或 Node.js"));
+    reject(new Error("不支持的脚本环境：缺少 $task.fetch、$httpClient或Node.js"));
   });
 }
 
@@ -422,7 +422,7 @@ function requestOnce(options, runtime) {
     const timer = setTimeout(function () {
       if (settled) return;
       settled = true;
-      reject(new Error("请求超时（" + runtime.timeoutSeconds + " 秒）"));
+      reject(new Error("请求超时（" + runtime.timeoutSeconds + "秒）"));
     }, runtime.timeoutSeconds * 1000);
 
     rawRequest(configured, runtime).then(
@@ -511,7 +511,7 @@ function request(options, runtime) {
         if (isWafChallenge(response)) {
           if (index + 1 < candidates.length) {
             index += 1;
-            log("入口 " + target + " 被 WAF 拦截，切换重试: " + candidates[index]);
+            log("入口" + target + "被WAF拦截，切换重试: " + candidates[index]);
             return attempt();
           }
           runtime.baseUrl = origin;
@@ -523,7 +523,7 @@ function request(options, runtime) {
       function (error) {
         if (index + 1 < candidates.length) {
           index += 1;
-          log("入口 " + target + " 请求失败（" + errorMessage(error) + "），切换重试: " + candidates[index]);
+          log("入口" + target + "请求失败（" + errorMessage(error) + "），切换重试: " + candidates[index]);
           return attempt();
         }
         runtime.baseUrl = origin;
@@ -585,12 +585,12 @@ function extractCookieHeader(headers) {
 function parseJsonResponse(response, label) {
   const contentType = getHeader(response.headers, "content-type").toLowerCase();
   if (contentType.indexOf("text/html") >= 0) {
-    throw new Error(label + "返回 HTML（HTTP " + response.status + "），可能被 WAF 拦截或接口已变化");
+    throw new Error(label + "返回HTML（HTTP " + response.status + "），可能被WAF拦截或接口已变化");
   }
   try {
     return JSON.parse(response.body);
   } catch (error) {
-    throw new Error(label + "返回非 JSON（HTTP " + response.status + "）");
+    throw new Error(label + "返回非JSON（HTTP " + response.status + "）");
   }
 }
 
@@ -686,14 +686,14 @@ function makeResult(name, status, message, username, quotaDetails) {
 
 function agoText(seconds) {
   const ago = Math.max(0, Math.floor(seconds));
-  if (ago < 60) return ago + " 秒前";
-  if (ago < 3600) return Math.floor(ago / 60) + " 分钟前";
-  if (ago < 86400) return Math.floor(ago / 3600) + " 小时前";
-  return Math.floor(ago / 86400) + " 天前";
+  if (ago < 60) return ago + "秒前";
+  if (ago < 3600) return Math.floor(ago / 60) + "分钟前";
+  if (ago < 86400) return Math.floor(ago / 3600) + "小时前";
+  return Math.floor(ago / 86400) + "天前";
 }
 
 async function verifyCheckin(runtime, uid, cookieHeader, slackNew, windowDays) {
-  if (!uid) return { level: "error", detail: "缺少 uid，跳过日志核验" };
+  if (!uid) return { level: "error", detail: "缺少uid，跳过日志核验" };
 
   const headers = {
     Accept: "application/json, text/plain, */*",
@@ -717,14 +717,14 @@ async function verifyCheckin(runtime, uid, cookieHeader, slackNew, windowDays) {
   }
 
   if (response.status !== 200 || getHeader(response.headers, "content-type").toLowerCase().indexOf("text/html") >= 0) {
-    return { level: "error", detail: "日志接口返回 HTTP " + response.status };
+    return { level: "error", detail: "日志接口返回HTTP " + response.status };
   }
 
   let payload;
   try {
     payload = JSON.parse(response.body);
   } catch (error) {
-    return { level: "error", detail: "日志接口返回非 JSON" };
+    return { level: "error", detail: "日志接口返回非JSON" };
   }
 
   const items =
@@ -761,7 +761,7 @@ async function verifyCheckin(runtime, uid, cookieHeader, slackNew, windowDays) {
   if (newestTimestamp >= now - windowDays * 86400) {
     return {
       level: "today",
-      detail: "近 " + windowDays + " 天内有签到记录（" + detailAgo + "），本次未新增",
+      detail: "近" + windowDays + "天内有签到记录（" + detailAgo + "），本次未新增",
       timestamp: newestTimestamp,
       content: newestContent,
     };
@@ -779,7 +779,7 @@ async function fetchQuotaDetails(runtime, uid, cookieHeader, loginData) {
   if (!uid) {
     return {
       details: fallback,
-      warning: "缺少 uid，无法查询完整账户额度",
+      warning: "缺少uid，无法查询完整账户额度",
     };
   }
 
@@ -810,7 +810,7 @@ async function fetchQuotaDetails(runtime, uid, cookieHeader, loginData) {
   if (response.status !== 200) {
     return {
       details: fallback,
-      warning: "账户额度接口返回 HTTP " + response.status,
+      warning: "账户额度接口返回HTTP " + response.status,
     };
   }
 
@@ -832,7 +832,7 @@ async function fetchQuotaDetails(runtime, uid, cookieHeader, loginData) {
   if (details.remaining === null && details.used === null && details.total === null) {
     return {
       details: fallback,
-      warning: "账户资料中未找到 quota / used_quota / total_quota",
+      warning: "账户资料中未找到quota / used_quota / total_quota",
     };
   }
   return { details: details, warning: "" };
@@ -841,7 +841,7 @@ async function fetchQuotaDetails(runtime, uid, cookieHeader, loginData) {
 async function passwordLogin(account, runtime) {
   const name = account.name || "默认账号";
   if (!account.email || !account.password) {
-    return makeResult(name, "fail", "未配置 email/password，跳过", "", null);
+    return makeResult(name, "fail", "未配置email/password，跳过", "", null);
   }
 
   log("====== 开始处理账号（账号密码登录）: " + name + " ======");
@@ -903,7 +903,7 @@ async function passwordLogin(account, runtime) {
       message = "签到成功，日志已确认";
     } else {
       message = "已签到，日志待确认";
-      if (!cookieHeader) message += "；登录响应中未读取到 Set-Cookie";
+      if (!cookieHeader) message += "；登录响应中未读取到Set-Cookie";
     }
   } else if (checkedIn) {
     message = "签到成功";
@@ -930,9 +930,9 @@ function buildSummary(results) {
     const lines = [icon + " " + result.name + ": " + firstLine(result.message)];
     if (finiteNumber(result.totalQuota) !== null) {
       lines.push(
-        "剩余 " + moneyText(result.quota) +
-        " / 已用 " + moneyText(result.usedQuota) +
-        " / 总额 " + moneyText(result.totalQuota)
+        "剩余" + moneyText(result.quota) +
+        " / 已用" + moneyText(result.usedQuota) +
+        " / 总额" + moneyText(result.totalQuota)
       );
     }
     return lines.join("\n");
@@ -958,15 +958,15 @@ function buildSummary(results) {
 
   return (
     joined +
-    "\n\n合计" + known.length + "个账号\n剩余 " +
+    "\n\n合计" + known.length + "个账号\n剩余" +
     moneyText(totals.remaining) +
-    " / 已用 " + moneyText(totals.used) +
-    " / 总额 " + moneyText(totals.total)
+    " / 已用" + moneyText(totals.used) +
+    " / 总额" + moneyText(totals.total)
   );
 }
 
 async function main() {
-  log("AgentRouter 自动签到启动（账号密码登录即签到）");
+  log("AgentRouter自动签到启动（账号密码登录即签到）");
   const runtime = getRuntimeConfig();
   const accounts = collectAccounts();
   if (!accounts.length) {
@@ -983,7 +983,7 @@ async function main() {
     return result.status === "fail";
   }).length;
   const subtitle = failures
-    ? "失败 " + failures + "/" + results.length
+    ? "失败" + failures + "/" + results.length
     : "签到成功";
   notify("AgentRouter", subtitle, buildSummary(results));
 }

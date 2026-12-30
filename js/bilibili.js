@@ -125,7 +125,7 @@ async function tryConfirm(auth_code) {
         store.key = json.data.access_token;
         ['user', 'watch', 'share', 'coins'].forEach(k => store[k] = store[k] || {});
         $.setItem(STORE_KEY, $.toStr(store));
-        $.log("- 确认登录成功, cookie已写入 " + STORE_KEY);
+        $.log("- 确认登录成功, cookie已写入" + STORE_KEY);
         return true;
     }
     switch (json.code) {

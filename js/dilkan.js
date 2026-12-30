@@ -30,13 +30,13 @@ function loadBox() {
     var obj = raw ? JSON.parse(raw) : {};
     return obj && typeof obj === "object" ? obj : {};
   } catch (e) {
-    console.log("[Dilkan] 存储解析失败 " + e);
+    console.log("[Dilkan] 存储解析失败" + e);
     return {};
   }
 }
 function saveBox(box) {
   try { $persistentStore.write(JSON.stringify(box), BOX_KEY); } catch (e) {
-    console.log("[Dilkan] 存储写入失败 " + e);
+    console.log("[Dilkan] 存储写入失败" + e);
   }
 }
 function read(key) {
@@ -132,14 +132,14 @@ function push(token, box, stamp, done) {
     if (!error && status === 200 && body.indexOf("已写入电视本机") >= 0) {
       write(K_PUSHED, stamp);
       notify("已写入电视", mask(token));
-      console.log("[Dilkan] 推送电视成功 状态" + status + " 耗时" + (Date.now() - t0) + "ms");
+      console.log("[Dilkan] 推送电视成功状态" + status + "耗时" + (Date.now() - t0) + "ms");
     } else if (status === 404) {
       forget();
       notify("电视密钥失效", "重新扫描电视二维码");
-      console.log("[Dilkan] 电视密钥失效 状态" + status + " 耗时" + (Date.now() - t0) + "ms");
+      console.log("[Dilkan] 电视密钥失效状态" + status + "耗时" + (Date.now() - t0) + "ms");
     } else {
       notify("写入未确认", "稍后自动重试");
-      console.log("[Dilkan] 推送未确认 状态" + status + " 耗时" + (Date.now() - t0) + "ms" + " 响应" + body.slice(0, 160));
+      console.log("[Dilkan] 推送未确认状态" + status + "耗时" + (Date.now() - t0) + "ms" + "响应" + body.slice(0, 160));
     }
     done();
   });

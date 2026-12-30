@@ -242,10 +242,10 @@ function handle() {
     try {
       var plain = JSON.parse(body);
       clean(plain, 0);
-      console.log("[Dilkan净化] 明文净化 " + reqUrl.split("?")[0] + " 长度" + body.length);
+      console.log("[Dilkan净化] 明文净化" + reqUrl.split("?")[0] + "长度" + body.length);
       $done({ body: JSON.stringify(plain) });
     } catch (e) {
-      console.log("[Dilkan净化] 明文解析失败 " + e);
+      console.log("[Dilkan净化] 明文解析失败" + e);
       $done({});
     }
     return;
@@ -259,10 +259,10 @@ function handle() {
     clean(obj, 0);
     var packed = JSON.stringify(obj).replace(/\//g, "\\/");
     var sealed = aesEncrypt(utf8ToBytes(packed), key);
-    console.log("[Dilkan净化] 密文净化 " + reqUrl.split("?")[0] + " 长度" + body.length);
+    console.log("[Dilkan净化] 密文净化" + reqUrl.split("?")[0] + "长度" + body.length);
     $done({ body: b64encode(sealed) });
   } catch (e) {
-    console.log("[Dilkan净化] 密文解密失败 " + e);
+    console.log("[Dilkan净化] 密文解密失败" + e);
     try { $persistentStore.write(String(e), "dilkan_clean_err"); } catch (ignore) {}
     $done({});
   }
@@ -276,7 +276,7 @@ if (reqUrl && BLOCK_RE.test(reqUrl)) {
     $done({});
   } else {
     // 须包裹返回
-    console.log("[Dilkan净化] 拦截上报 " + reqUrl.split("?")[0]);
+    console.log("[Dilkan净化] 拦截上报" + reqUrl.split("?")[0]);
     $done({ response: { status: 200, headers: { "Content-Type": "application/json" }, body: "{}" } });
   }
 } else {

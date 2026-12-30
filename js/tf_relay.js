@@ -172,7 +172,7 @@ const DETAIL_CONCURRENCY = 10;
 const POLICY = "v8-single-trigger-official-detail-order";
 
 const logError = error =>
-    console.log("[TestFlight] 异常 " +
+    console.log("[TestFlight] 异常" +
             String(error?.message || error)
                 .replace(/https?:\/\/\S+/g, "[URL]")
                 .replace(
@@ -1834,7 +1834,7 @@ const managedRegion = storefront => {
     const regions = { "143441": ["US", "美国"], "143465": ["CN", "中国大陆"], "143470": ["TW", "中国台湾"],
         "143463": ["HK", "中国香港"], "143462": ["JP", "日本"], "143464": ["SG", "新加坡"], "143444": ["GB", "英国"] };
     const region = regions[id];
-    return region ? { code: region[0], name: region[1] } : { code: id, name: "商店 " + id };
+    return region ? { code: region[0], name: region[1] } : { code: id, name: "商店" + id };
 };
 const managedAccount = ctx => {
     const index = managedAccountIndex(ctx);
@@ -2018,7 +2018,7 @@ const managedAccountIndex = ctx => {
 
 const scheduledReportKey = key("maintenance-refresh", "latest");
 const readScheduledReport = () => collection(STORAGE_KEYS.tasks).records[scheduledReportKey] || null;
-const logScheduledRefresh = (event, fields) => console.log("[TestFlight] 定时刷新 " + JSON.stringify({ event, ...fields }));
+const logScheduledRefresh = (event, fields) => console.log("[TestFlight] 定时刷新" + JSON.stringify({ event, ...fields }));
 const saveScheduledReport = (report, initial = false) => {
     if (!initial && readScheduledReport()?.id !== report.id) return;
     mergeRecords(STORAGE_KEYS.tasks, { [scheduledReportKey]: report });
@@ -2262,7 +2262,7 @@ const main = async function () {
 export default async function (ctx) {
     globalThis.__tfCtx = ctx;
 
-    console.log("[TestFlight] 入口 " + (ctx.request ? ctx.request.method + " " + ctx.request.url : "schedule"));
+    console.log("[TestFlight] 入口" + (ctx.request ? ctx.request.method + " " + ctx.request.url : "schedule"));
 
     const env = ctx.env || {};
     if (env.timeout) globalThis.$argument = JSON.stringify({ timeout: Number(env.timeout) });
@@ -2297,7 +2297,7 @@ export default async function (ctx) {
                 }),
             };
         }
-        console.log("[TestFlight] 入口异常 " + (error && error.message ? error.message : String(error)));
+        console.log("[TestFlight] 入口异常" + (error && error.message ? error.message : String(error)));
     }
 
     // 不return则放行

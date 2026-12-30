@@ -35,7 +35,7 @@ export default async function (ctx) {
             credentials: "omit",
         });
         const text = await resp.text();
-        console.log("[PingMe] 请求" + path + " 状态" + resp.status + " 耗时" + (Date.now() - t0) + "ms " + text.slice(0, 160));
+        console.log("[PingMe] 请求" + path + "状态" + resp.status + "耗时" + (Date.now() - t0) + "ms " + text.slice(0, 160));
         return text;
     }
 

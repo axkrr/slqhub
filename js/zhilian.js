@@ -150,7 +150,7 @@ function filterNotify(url, body) {
         // 必须204
         if (typeof $response === "undefined") {
             if (TRACKERS.some((t) => t.test(s.host))) {
-                console.log("[智联招聘] 追踪域" + s.host + " 返回204");
+                console.log("[智联招聘] 追踪域" + s.host + "返回204");
                 $done({ response: { status: 204, headers: { "Content-Length": "0" }, body: "" } });
                 return;
             }
@@ -159,10 +159,10 @@ function filterNotify(url, body) {
                 const o = parse($request.body);
                 if (!o) break;
                 const out = r.run(o);
-                if (out) { console.log("[智联招聘] 改写请求 " + s.path); $done({ body: JSON.stringify(out) }); return; }
+                if (out) { console.log("[智联招聘] 改写请求" + s.path); $done({ body: JSON.stringify(out) }); return; }
                 break;
             }
-            console.log("[智联招聘] 请求未命中 " + s.path);
+            console.log("[智联招聘] 请求未命中" + s.path);
             $done({});
             return;
         }
@@ -170,11 +170,11 @@ function filterNotify(url, body) {
         const out = purify($request.url, $response.body)
             || filterFeed($request.url, $response.body)
             || filterNotify($request.url, $response.body);
-        if (!out) { console.log("[智联招聘] 响应未命中 " + s.path); $done({}); return; }
-        console.log("[智联招聘] 已净化 " + s.path + " 长度" + out.length);
+        if (!out) { console.log("[智联招聘] 响应未命中" + s.path); $done({}); return; }
+        console.log("[智联招聘] 已净化" + s.path + "长度" + out.length);
         $done({ body: out });
     } catch (e) {
-        console.log("[智联招聘] 处理失败 " + e);
+        console.log("[智联招聘] 处理失败" + e);
         $done({});
     } finally {
         console.log("[智联招聘] 结束");

@@ -34,7 +34,7 @@ function prefWrite(value, key) {
 }
 
 function notify(title, subtitle, content) {
-    console.log("[联通] 通知 " + subtitle);
+    console.log("[联通] 通知" + subtitle);
     try {
         if (typeof $notification !== "undefined" && $notification.post) {
             $notification.post(title, subtitle, content);
@@ -139,7 +139,7 @@ function capture() {
 
     if (firstTime) {
         const content = ECS_TOKEN_RE.test(cookie)
-            ? "已写入 BoxJS：ComponentService.ChinaUnicom.Settings.Cookie"
+            ? "已写入BoxJS：ComponentService.ChinaUnicom.Settings.Cookie"
             : "仅捕获到JSESSIONID，建议在App首页再刷新一次";
         notify("联通", "Cookie抓取成功", content);
     } else if (tokenChanged) {

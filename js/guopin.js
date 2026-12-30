@@ -559,7 +559,7 @@ function runApi(bodyText) {
         if (c0.n) {
           var j0 = JSON.stringify(o0);
           if (parseJson(j0)) {
-            log('action ' + o0.action + ' 已清' + c0.what + c0.n + '项（明文响应' + bodyText.length + 'B→' + j0.length + 'B）');
+            log('action ' + o0.action + '已清' + c0.what + c0.n + '项（明文响应' + bodyText.length + 'B→' + j0.length + 'B）');
             return j0;
           }
         }
@@ -578,7 +578,7 @@ function runApi(bodyText) {
 
   var act = obj.action, res = applyClean(obj), changed = res.n, what = res.what;
 
-  if (!changed) { log('action ' + act + ' 无广告字段（已干净）'); return null; }
+  if (!changed) { log('action ' + act + '无广告字段（已干净）'); return null; }
 
   var out = JSON.stringify(obj);
   if (!parseJson(out)) { log('重编码异常，原样放行'); return null; }
@@ -589,7 +589,7 @@ function runApi(bodyText) {
   var back = decodeBody(enc);
   if (!back || back.plain !== out) { log('自检失败，原样放行'); return null; }
 
-  log('action ' + act + ' 已清' + what + changed + '项(' + bodyText.length + 'B→' + enc.length + 'B)');
+  log('action ' + act + '已清' + what + changed + '项(' + bodyText.length + 'B→' + enc.length + 'B)');
   return enc;
 }
 // 入口
