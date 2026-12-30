@@ -78,10 +78,10 @@ function captureCredential() {
     return;
   }
   $persistentStore.write(value, CK_KEY);
-  console.log(`[高德] CK获取成功 ${from}`);
+  console.log(`[高德] CK获取成功${from}`);
   notify('高德打车签到', merged.cifa
-    ? `✅ CK 获取成功（来源：${from}），设备字段已存，可关闭 GetCookie`
-    : `⚠️ CK 获取成功（来源：${from}），设备字段还没存上，先别关 GetCookie，在福利中心停几秒`);
+    ? `✅ CK获取成功（来源：${from}），设备字段已存，可关闭GetCookie`
+    : `⚠️ CK获取成功（来源：${from}），设备字段还没存上，先别关GetCookie，在福利中心停几秒`);
 }
 
 function form(obj) {
@@ -221,7 +221,7 @@ async function queryToday(end, ck, extra, tries) {
     return queryToday(end, ck, extra, n + 1);
   }
   if (String(obj.code) !== '1') {
-    return { error: isAuthFail(obj.message) ? 'CK 已失效' : `查询失败：code=${obj.code}，message=${obj.message || '无'}` };
+    return { error: isAuthFail(obj.message) ? 'CK已失效' : `查询失败：code=${obj.code}，message=${obj.message || '无'}` };
   }
   const daily = obj.data && obj.data.playMap && obj.data.playMap.dailySign;
   if (!obj.data || !obj.data.actID) return { expired: true };
@@ -233,7 +233,7 @@ async function queryToday(end, ck, extra, tries) {
 
 async function signOneEnd(end, ck) {
   if (end.needsDevice && !ck.cifa) {
-    return `⚠️ ${end.name}：还没抓到设备字段，开启 GetCookie 进福利中心一次即可`;
+    return `⚠️ ${end.name}：还没抓到设备字段，开启GetCookie进福利中心一次即可`;
   }
   const { daily, today, error, expired } = await queryToday(end, ck);
   if (daily && daily.signTerm != null) { globalThis.__signTerm = daily.signTerm; }
@@ -249,13 +249,13 @@ async function signOneEnd(end, ck) {
       const obj = done.obj;
       if (String(obj.code) === '1' || String(obj.code) === '102002' || /已签|重复/.test(String(obj.message || ''))) {
         const amount = awardAmount(null, obj);
-        return `✅ ${end.name}：${String(obj.code) === '1' ? '签到成功' : '今日已签到'}（${todayLabel()}${amount != null ? `，奖励 ${amount} 里程` : ''}）`;
+        return `✅ ${end.name}：${String(obj.code) === '1' ? '签到成功' : '今日已签到'}（${todayLabel()}${amount != null ? `，奖励${amount}里程` : ''}）`;
       }
       if (!/signTerm/.test(String(obj.message || ''))) break;
     }
     return `⚠️ ${end.name}：活动已过期，等待新一期`;
   }
-  const award = today.award && today.award.amount != null ? `，奖励 ${today.award.amount} 里程` : '';
+  const award = today.award && today.award.amount != null ? `，奖励${today.award.amount}里程` : '';
   if (Number(today.isSign) === 1) return `✅ ${end.name}：今日已签到（${today.date}${award}）`;
 
   const done = await post(buildRequest(end.signPath, {
@@ -279,7 +279,7 @@ async function signOneEnd(end, ck) {
   if (/已签|重复/.test(String(obj.message || ''))) {
     return `✅ ${end.name}：今日已签到（${today.date}${award}）`;
   }
-  if (isAuthFail(obj.message)) return `❌ ${end.name}：CK 已失效`;
+  if (isAuthFail(obj.message)) return `❌ ${end.name}：CK已失效`;
   return `❌ ${end.name}：签到失败：${obj.message || `code=${obj.code}`}`;
 }
 
@@ -300,7 +300,7 @@ async function signMember(ck) {
   const q = await queryToday(end, ck);
   if (q.error) return `❌ 新渠道：${q.error}`;
   const { daily, today } = q;
-  const award = today.award && today.award.amount != null ? `，奖励 ${today.award.amount} 里程` : '';
+  const award = today.award && today.award.amount != null ? `，奖励${today.award.amount}里程` : '';
   if (Number(today.isSign) === 1) return `✅ 新渠道：今日已签到（${today.date}${award}）`;
   const done = await post(buildRequest(end.signPath, {
     playID: end.playID,
@@ -319,7 +319,7 @@ async function signMember(ck) {
   if (String(obj.code) === '102002' || /已签|重复/.test(String(obj.message || ''))) {
     return `✅ 新渠道：今日已签到（${today.date}${award}）`;
   }
-  if (isAuthFail(obj.message)) return '❌ 新渠道：CK 已失效';
+  if (isAuthFail(obj.message)) return '❌ 新渠道：CK已失效';
   return `❌ 新渠道：签到失败：${obj.message || `code=${obj.code}`}`;
 }
 
@@ -328,7 +328,7 @@ async function runSignIn() {
   try { ck = JSON.parse($persistentStore.read(CK_KEY) || 'null'); } catch (e) { ck = null; }
   if (!ck || !ck.sessionid || String(ck.sessionid).length <= 30) {
     console.log("[高德] 未获取CK");
-    notify('高德打车签到', '❌ 未获取 CK，请开启 GetCookie 进打车福利中心抓取');
+    notify('高德打车签到', '❌ 未获取CK，请开启GetCookie进打车福利中心抓取');
     return;
   }
   const lines = [];
@@ -340,8 +340,8 @@ async function runSignIn() {
   const memberLine = await signMember(ck);
   console.log(`[高德] ${memberLine.replace(/^\S+ /, '')}`);
   lines.push(memberLine);
-  if (lines.every((line) => line.includes('CK 已失效'))) {
-    notify('高德打车签到', '❌ CK 已失效，请开启 GetCookie 进打车福利中心重新抓取');
+  if (lines.every((line) => line.includes('CK已失效'))) {
+    notify('高德打车签到', '❌ CK已失效，请开启GetCookie进打车福利中心重新抓取');
     return;
   }
   const okLines = lines.filter((line) => line.startsWith('✅'));
@@ -359,14 +359,14 @@ function utf8Bytes(t){const n=[];for(let e=0;e<t.length;e++){let o=t.charCodeAt(
 (async () => {
   try {
     if (typeof $request !== 'undefined') {
-      console.log(`[高德] ${VERSION} 抓CK`);
+      console.log(`[高德] ${VERSION}抓CK`);
       captureCredential();
     } else {
-      console.log(`[高德] ${VERSION} 开始签到`);
+      console.log(`[高德] ${VERSION}开始签到`);
       await runSignIn();
     }
   } catch (e) {
-    console.log(`[高德] 异常 ${e && e.message ? e.message : e}`);
+    console.log(`[高德] 异常${e && e.message ? e.message : e}`);
     if (typeof $request === 'undefined') notify('高德打车签到', '❌ 脚本异常，请查看日志');
   } finally {
     $done({});
