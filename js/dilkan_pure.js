@@ -231,6 +231,7 @@ var reqUrl = (typeof $request !== "undefined" && $request && $request.url) || ""
 function handle() {
   var raw = typeof $response !== "undefined" && $response ? $response.body : "";
   if (raw === undefined || raw === null || raw === "") {
+    console.log("[dilkan] 无响应体，跳过");
     $done({});
     return;
   }
@@ -241,8 +242,10 @@ function handle() {
     try {
       var plain = JSON.parse(body);
       clean(plain, 0);
+      console.log("[dilkan] 明文净化 " + reqUrl.split("?")[0] + " 长度" + body.length);
       $done({ body: JSON.stringify(plain) });
     } catch (e) {
+      console.log("[dilkan] 明文解析失败 " + e);
       $done({});
     }
     return;
@@ -256,22 +259,27 @@ function handle() {
     clean(obj, 0);
     var packed = JSON.stringify(obj).replace(/\//g, "\\/");
     var sealed = aesEncrypt(utf8ToBytes(packed), key);
+    console.log("[dilkan] 密文净化 " + reqUrl.split("?")[0] + " 长度" + body.length);
     $done({ body: b64encode(sealed) });
   } catch (e) {
-    // 记录失败原因
+    console.log("[dilkan] 密文解密失败 " + e);
     try { $persistentStore.write(String(e), "dilkan_clean_err"); } catch (ignore) {}
     $done({});
   }
 }
 
+console.log("[dilkan] 开始运行");
 if (reqUrl && BLOCK_RE.test(reqUrl)) {
   // 角标放行
   if (/^https?:\/\/user\.jpush\.cn\//.test(reqUrl)) {
+    console.log("[dilkan] 角标放行");
     $done({});
   } else {
     // 须包裹返回
+    console.log("[dilkan] 拦截上报 " + reqUrl.split("?")[0]);
     $done({ response: { status: 200, headers: { "Content-Type": "application/json" }, body: "{}" } });
   }
 } else {
   handle();
 }
+console.log("[dilkan] 结束");
