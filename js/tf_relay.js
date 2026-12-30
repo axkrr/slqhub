@@ -6,7 +6,7 @@
 */
 const _ctx = () => globalThis.__tfCtx;
 
-// Egern没有续发能力，恒为false
+// Egern无续发
 const IS_SURGE = false;
 
 const plainHeaders = h => {
@@ -31,7 +31,7 @@ const plainHeaders = h => {
     return out;
 };
 
-// 业务用秒，Egern要毫秒
+// 秒转毫秒
 const http = (() => {
     const request = (method, options, timeout = 20) => {
         const { timeout: seconds = timeout, ...op } = typeof options === "string" ? { url: options } : options;
@@ -60,7 +60,7 @@ const http = (() => {
             redirect: redirects === false ? "manual" : "follow",
             credentials: cookies === false ? "omit" : "include",
         };
-        // GET/HEAD不能带空串
+        // GET/HEAD禁空串
         if (body !== undefined && body !== null && body !== "" && method !== "GET" && method !== "HEAD") {
             opts.body = body;
         }
@@ -83,7 +83,7 @@ const http = (() => {
             reject
         );
 
-        // 定时器不清会被判定未退出
+        // 需清定时器
         return promise.finally(() => clearTimeout(timer));
     };
 
@@ -2300,7 +2300,7 @@ export default async function (ctx) {
         console.log("[TestFlight] 入口异常 " + (error && error.message ? error.message : String(error)));
     }
 
-    // 不return即放行，客户端报连接中断
+    // 不return则放行
     const reply = globalThis.__tfReply;
     globalThis.__tfReply = undefined;
     if (!reply) return;
