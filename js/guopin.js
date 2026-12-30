@@ -484,7 +484,7 @@ function cleanMineBanner(obj) {
   return n;
 }
 
-// 职位浮窗广告，仅动该key
+// 职位浮窗广告key
 var JOBLIST_AD_KEYS = ['window_floating_ad'];
 
 function cleanJobListAd(obj) {
@@ -614,7 +614,7 @@ function main() {
   var url = (req && (req.url || req.URL)) || resp.url || '';
   var host = url ? String(url).replace(/^https?:\/\//, '').split('/')[0].split(':')[0] : '';
 
-  // 主通道，无$request时信任规则
+  // 无$request走主通道
   if (!host || host === HOST_API) {
     var body = resp.body;
     if (body === undefined || body === null) body = resp.bodyBytes;
