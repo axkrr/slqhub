@@ -6,39 +6,29 @@
 */
 
 var CFG = {
-  // 'full'       : 开屏(8000) + 首页广告位(8012) + 我的页 banner(8009)
-  //                + 职位列表浮窗(8221) + 订阅页广告(8687)  ← 默认，真机验证过不留白
-  // 'splash'     : 只清开屏（action 8000 的 3 个 splash_* 字段）
+  // 全量净化
   preset:  'full',
 
-  // splash_* 字段的清理方式：
-  // 'delete' : 整个 key 从 JSON 里删掉（默认，最稳）
-  //            ObjC 取不到 key 得到 nil，nil.length==0，任何写法都会跳过开屏。
-  // 'empty'  : 置为空字符串。少数 App 用 if (url) 判空（空串在 ObjC 里是"真"），
-  //            可能仍会走开屏分支去加载空图，出现白屏。优先用 delete。
+  // 开屏字段删key
   splashFill: 'delete',
 
-  // 对象型广告字段（8221 window_floating_ad / 8687 major_job_ad、gp_subscription_ad）的清理方式：
-  // 'delete' : 删 key，App 取到 nil（默认，与 splash 同一套已验证机制）
-  // 'null'   : 置 null。服务端自己就会给 gp_subscription_ad 发 null，
-  //            说明 App 的模型能接受 null。若删 key 后出现灰块，改这个。
+  // 广告字段删key
   adFill: 'delete',
 
-  // false = 只记「已清 N 项」这类关键行（省日志）
-  // true  = 另外记录每条响应的 action 判定结果（真机排查用）
+  // 逐条响应日志
   verbose: true
 };
 
 var HOST_API = 'appv5-api.iguopin.com';
 
-// 单条响应最大处理上限
+// 响应体上限
 var MAX_BODY = 600000;
 
 var KEY_STR = 'ly@9Hzp4hi$4T#Jhg@Y^cDayE!iqtSli';
 
 function log(s) { if (CFG.verbose) { try { console.log('[国聘净化] ' + s); } catch (e) {} } }
 
-/* ---------------- base64 ---------------- */
+// base64
 var B64C = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 var B64M = (function () {
   var m = {}, i;
@@ -49,13 +39,11 @@ var B64M = (function () {
 
 function b64dec(s) {
   var n = s.length, pad = 0, i, c;
-  // 预估输出长度
   var cap = (n * 3) >> 2;
   var out = new Uint8Array(cap), o = 0, buf = 0, bits = 0, v;
   for (i = 0; i < n; i++) {
     c = s.charCodeAt(i);
-    // 快速跳过空白的常用分支
-    if (c === 61) { pad++; continue; }          // '='
+    if (c === 61) { pad++; continue; }
     if (c === 10 || c === 13 || c === 32 || c === 9) continue;
     v = B64M[s.charAt(i)];
     if (v === undefined) continue;
@@ -95,7 +83,7 @@ function b64enc(u8) {
   return parts.join('') + tail;
 }
 
-/* ---------------- utf8 ---------------- */
+// utf8
 function utf8enc(str) {
   var out = [], i, c, c2;
   for (i = 0; i < str.length; i++) {
@@ -133,9 +121,7 @@ function utf8dec(u8) {
   return out;
 }
 
-/* ---------------- AES-256（T-table 高性能实现） ---------------- */
-
-/* ================= 高性能 AES-256（T-table 实现） ================= */
+// AES-256查表实现
 
 var SBOX = (function () {
   var h = '637c777bf26b6fc53001672bfed7ab76ca82c97dfa5947f0add4a2af9ca472c0' +
@@ -187,7 +173,7 @@ var Te0 = new Uint32Array(256), Te1 = new Uint32Array(256),
   }
 })();
 
-// AES-256：Nk=8, Nr=14, 轮密钥 60 个字
+// 轮密钥扩展
 function expandKeyU32(keyU8) {
   var Nk = 8, Nr = 14, total = 4 * (Nr + 1);
   var w = new Uint32Array(total), i, t, t0, t1, t2, t3;
@@ -200,7 +186,7 @@ function expandKeyU32(keyU8) {
   for (i = Nk; i < total; i++) {
     t = w[i - 1];
     if (i % Nk === 0) {
-      // RotWord + SubWord + Rcon
+      // RotWord+SubWord+Rcon
       t = ((t << 8) | (t >>> 24)) >>> 0;
       w[i] = (w[i - Nk] ^
               (SBOX[(t >>> 24) & 0xFF] << 24) ^
@@ -224,7 +210,7 @@ function expandKeyU32(keyU8) {
 
 function xt(a) { return ((a << 1) ^ (a & 0x80 ? 0x1b : 0)) & 0xFF; }
 
-// 就地加密一个块：s 是 16 字节，写到 out（偏移 off）
+// 单块加密
 function encBlock(s, w, out, off) {
   var s0 = ((s[0] << 24) | (s[1] << 16) | (s[2] << 8) | s[3]) ^ w[0];
   var s1 = ((s[4] << 24) | (s[5] << 16) | (s[6] << 8) | s[7]) ^ w[1];
@@ -304,7 +290,7 @@ function gmul8(a, b) {
   return p & 0xFF;
 }
 
-// 生成解密轮密钥（等价逆密码：中间轮密钥先 InvMixColumns）
+// 解密轮密钥
 function expandKeyDec(w) {
   var d = new Uint32Array(w.length), i;
   d[0] = w[0]; d[1] = w[1]; d[2] = w[2]; d[3] = w[3];
@@ -354,7 +340,7 @@ function cbcDecrypt(ciphU8, keyU8, ivU8) {
   return out.subarray(0, n - pad);
 }
 
-/* ---------------- 业务 ---------------- */
+// 业务
 var KEY_U8 = null, IV_U8 = null;
 
 function initKey() {
@@ -363,7 +349,7 @@ function initKey() {
   IV_U8 = KEY_U8.subarray(0, 16);
 }
 
-// 尝试用固定钥匙解一层
+// 单层解密
 function aesDecodeOnce(b64) {
   var raw = b64dec(String(b64).replace(/[\s\r\n]/g, ''));
   if (!raw.length || raw.length % 16 !== 0) return null;
@@ -379,9 +365,9 @@ function looksJson(s) {
   return c === '{' || c === '[';
 }
 
-/* ---------------- 快照嗅探：只解前几块，O(1) 判定 action ---------------- */
+// 快照嗅探
 
-// 把若干密文块按 CBC 解出来（IV 取自钥匙前 16 字节，块间用密文自身链接）
+// 前几块CBC解密
 function peekBlocks(ct, nBlocks) {
   var w = expandKey(KEY_U8);
   var out = new Uint8Array(nBlocks * 16);
@@ -396,7 +382,7 @@ function peekBlocks(ct, nBlocks) {
   return out;
 }
 
-// 取密文前 144 字节并解出前 96 字节明文
+// 头部明文
 function headPlainFrom(cipherB64Head) {
   var raw = b64dec(cipherB64Head);
   var usable = (raw.length >> 4) << 4;
@@ -404,18 +390,18 @@ function headPlainFrom(cipherB64Head) {
   return utf8dec(peekBlocks(raw, usable / 16));
 }
 
-// 返回 { layers, action } 或 null。只看头部，不解全文。
+// 仅头部判定
 function peekAction(text) {
   initKey();
   var s = String(text).replace(/^[\s\r\n]+|[\s\r\n]+$/g, '');
 
-  // 第 1 层：密文 base64 直接是响应体
+  // 单层编码
   var h1 = headPlainFrom(s.slice(0, 192));
   if (h1 && looksJson(h1)) {
     return { layers: 1, action: readAction(h1) };
   }
 
-  // 第 2 层：响应体是「密文 base64 再 base64 一次」
+  // 双层编码
   var innerHeadRaw = b64dec(s.slice(0, 192));
   if (innerHeadRaw.length >= 32) {
     var innerB64Head = utf8dec(innerHeadRaw);
@@ -432,7 +418,7 @@ function readAction(headText) {
   return m ? parseInt(m[1], 10) : -1;
 }
 
-/* ---------------- 完整编解码（只对目标 action 调用） ---------------- */
+// 完整编解码
 
 function decodeBody(text) {
   initKey();
@@ -456,7 +442,7 @@ function encodeBody(txt, layers) {
   return enc;
 }
 
-/* ---------------- 业务清理 ---------------- */
+// 业务清理
 
 function parseJson(txt) { try { return JSON.parse(txt); } catch (e) { return null; } }
 
@@ -498,8 +484,7 @@ function cleanMineBanner(obj) {
   return n;
 }
 
-// 职位列表浮窗广告（8221 data.window_floating_ad）
-// 同一层还有 is_subscribe / expired_time / live_info / dictionary 等业务字段，只动这一个 key
+// 职位浮窗广告，仅动该key
 var JOBLIST_AD_KEYS = ['window_floating_ad'];
 
 function cleanJobListAd(obj) {
@@ -510,7 +495,7 @@ function cleanJobListAd(obj) {
     k = JOBLIST_AD_KEYS[i];
     if (!Object.prototype.hasOwnProperty.call(d, k)) continue;
     v = d[k];
-    if (v === null || v === undefined) continue;   // 服务端本来就没广告，不计入
+    if (v === null || v === undefined) continue;   // 无广告不计入
     if (typeof v !== 'object' && typeof v !== 'string') continue;
     if (v === '') continue;
     if (CFG.adFill === 'null') { d[k] = null; n++; }
@@ -519,8 +504,7 @@ function cleanJobListAd(obj) {
   return n;
 }
 
-// 订阅页两个广告位（8687 data.major_job_ad / data.gp_subscription_ad）
-// 同层 announcement / major_job / gp_subscription / permission_* 是业务开关，必须保留
+// 订阅页广告位
 var SUBSCRIBE_AD_KEYS = ['major_job_ad', 'gp_subscription_ad'];
 
 function cleanSubscribeAd(obj) {
@@ -531,7 +515,7 @@ function cleanSubscribeAd(obj) {
     k = SUBSCRIBE_AD_KEYS[i];
     if (!Object.prototype.hasOwnProperty.call(d, k)) continue;
     v = d[k];
-    // 实测 gp_subscription_ad 服务端本身就发 null；null/空值不算「清了广告」
+    // 空值不计入
     if (v === null || v === undefined) continue;
     if (typeof v === 'object' && Object.keys(v).length === 0) continue;
     if (CFG.adFill === 'null') { d[k] = null; n++; }
@@ -548,12 +532,12 @@ function isTargetAction(act) {
   return false;
 }
 
-// 按 action 分发到具体清理函数，返回改变的字段数
+// 按action分发
 function applyClean(obj) {
   var act = obj.action;
   if (act === 8000) return { n: cleanSplash(obj), what: '开屏' };
   if (act === 8012) return { n: cleanHomeAd(obj), what: '首页广告位' };
-  if (act === 8009) return { n: cleanMineBanner(obj), what: '我的页 banner' };
+  if (act === 8009) return { n: cleanMineBanner(obj), what: '我的页banner' };
   if (act === 8221) return { n: cleanJobListAd(obj), what: '职位列表浮窗' };
   if (act === 8687) return { n: cleanSubscribeAd(obj), what: '订阅页广告位' };
   return { n: 0, what: '' };
@@ -562,10 +546,10 @@ function applyClean(obj) {
 function runApi(bodyText) {
   if (bodyText.length > MAX_BODY) { log('响应过大(' + bodyText.length + 'B)，跳过'); return null; }
 
-  // 快照判定：解不动或不是目标 action，立刻放行，不做任何全量解密
+  // 快照判定放行
   var peek = peekAction(bodyText);
 
-  // 明文兜底：服务端哪天关了加密，本模块依然有效（只在头部像 JSON 时才试）
+  // 明文兜底
   if (!peek) {
     var raw = bodyText.replace(/^\s+|\s+$/g, '');
     if (raw.charAt(0) === '{') {
@@ -575,7 +559,7 @@ function runApi(bodyText) {
         if (c0.n) {
           var j0 = JSON.stringify(o0);
           if (parseJson(j0)) {
-            log('action ' + o0.action + ' 已清' + c0.what + ' ' + c0.n + ' 项（明文响应 ' + bodyText.length + 'B→' + j0.length + 'B）');
+            log('action ' + o0.action + ' 已清' + c0.what + c0.n + '项（明文响应' + bodyText.length + 'B→' + j0.length + 'B）');
             return j0;
           }
         }
@@ -590,7 +574,7 @@ function runApi(bodyText) {
   if (!got) { log('解密失败，原样放行'); return null; }
 
   var obj = parseJson(got.plain);
-  if (!obj) { log('明文非 JSON，原样放行'); return null; }
+  if (!obj) { log('明文非JSON，原样放行'); return null; }
 
   var act = obj.action, res = applyClean(obj), changed = res.n, what = res.what;
 
@@ -605,10 +589,10 @@ function runApi(bodyText) {
   var back = decodeBody(enc);
   if (!back || back.plain !== out) { log('自检失败，原样放行'); return null; }
 
-  log('action ' + act + ' 已清' + what + ' ' + changed + ' 项 (' + bodyText.length + 'B→' + enc.length + 'B)');
+  log('action ' + act + ' 已清' + what + changed + '项(' + bodyText.length + 'B→' + enc.length + 'B)');
   return enc;
 }
-/* ---------------- 入口 ---------------- */
+// 入口
 
 var finished = false;
 function finish(o) { if (finished) return; finished = true; try { $done(o); } catch (e) {} }
@@ -622,17 +606,15 @@ function headerMap(h) {
 }
 
 function main() {
+  log('开始运行');
   var req  = (typeof $request  !== 'undefined' && $request)  ? $request  : null;
   var resp = (typeof $response !== 'undefined' && $response) ? $response : null;
-  if (!resp) { finish({}); return; }
+  if (!resp) { log('无响应对象，放行'); finish({}); return; }
 
   var url = (req && (req.url || req.URL)) || resp.url || '';
   var host = url ? String(url).replace(/^https?:\/\//, '').split('/')[0].split(':')[0] : '';
 
-  /* --- 1) 主通道：解密 /api 响应 --- */
-  // 模块规则已把脚本限定在 HOST_API 上；个别客户端在 http-response 阶段
-  // 不提供 $request，此处拿不到 host。此时信任模块规则继续处理，
-  // 否则会静默失效（有脚本、有日志、就是不净化）。
+  // 主通道，无$request时信任规则
   if (!host || host === HOST_API) {
     var body = resp.body;
     if (body === undefined || body === null) body = resp.bodyBytes;
@@ -641,15 +623,14 @@ function main() {
     if (typeof body === 'string') text = body;
     else if (body && body.length !== undefined && body.length > 0) text = utf8dec(body);
 
-    if (!text || !text.length) { log('拿到空响应体，放行（检查模块是否 requires-body=1）'); finish({}); return; }
-    // gzip 等二进制兜底：不是 base64 文本就放行
-    if (text.charCodeAt(0) === 0x1f && text.charCodeAt(1) === 0x8b) { log('响应为 gzip 二进制，放行'); finish({}); return; }
+    if (!text || !text.length) { log('拿到空响应体，放行（检查模块是否requires-body=1）'); finish({}); return; }
+    // gzip二进制放行
+    if (text.charCodeAt(0) === 0x1f && text.charCodeAt(1) === 0x8b) { log('响应为gzip二进制，放行'); finish({}); return; }
 
     var outBody = runApi(text.replace(/^\s+|\s+$/g, ''));
     if (!outBody) { finish({}); return; }
 
-    // 头处理：响应体已被我们重写成明文 base64 文本，必须去掉 gzip/length/transfer 相关头。
-    // content-type 也一起去掉（各客户端大小写归一化不一致，留着会出现重复头）。
+    // 重写后清响应头
     var hdr = headerMap(resp.headers), k;
     for (k in hdr) {
       if (!Object.prototype.hasOwnProperty.call(hdr, k)) continue;
@@ -660,11 +641,14 @@ function main() {
     hdr['Content-Type'] = 'text/html; charset=utf-8';
     hdr['Cache-Control'] = 'no-store';
 
+    log('响应已重写');
     finish({ status: resp.status || resp.statusCode || 200, headers: hdr, body: outBody });
     return;
   }
 
+  log('非目标域名，放行');
   finish({});
 }
 
 try { main(); } catch (e) { log('异常: ' + (e && e.message ? e.message : e)); finish({}); }
+log('结束');
