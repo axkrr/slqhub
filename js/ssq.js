@@ -247,7 +247,7 @@ function checkqlc() {
   });
 }
 
-// 接口返回非JSON时给出可读错误（而不是 Unrecognized token '<'）
+// 非JSON响应兜底
 function safeParse(body) {
   const text = String(body == null ? "" : body).trim();
   if (text[0] !== "{" && text[0] !== "[") {
@@ -270,11 +270,6 @@ function MYERR() {
   };
 }
 
-/**
- * OpenAPI
- * @author: Peng-YM
- * https://github.com/Peng-YM/QuanX/blob/master/Tools/OpenAPI/README.md
- */
 function ENV() {
   const isQX = typeof $task !== "undefined";
   const isLoon = typeof $loon !== "undefined";
@@ -451,12 +446,11 @@ function API(name = "untitled", debug = false) {
             {
               flag: "wx",
             },
-            (err) => console.log(err)
+            (err) => console.log("[彩票] 缓存写入失败 " + err)
           );
         }
         this.root = {};
 
-        // create a json file with the given name if not exists
         fpath = `${this.name}.json`;
         if (!this.node.fs.existsSync(fpath)) {
           this.node.fs.writeFileSync(
@@ -465,7 +459,7 @@ function API(name = "untitled", debug = false) {
             {
               flag: "wx",
             },
-            (err) => console.log(err)
+            (err) => console.log("[彩票] 缓存写入失败 " + err)
           );
           this.cache = {};
         } else {
@@ -488,7 +482,7 @@ function API(name = "untitled", debug = false) {
           {
             flag: "w",
           },
-          (err) => console.log(err)
+          (err) => console.log("[彩票] 缓存写入失败 " + err)
         );
         this.node.fs.writeFileSync(
           "root.json",
@@ -496,7 +490,7 @@ function API(name = "untitled", debug = false) {
           {
             flag: "w",
           },
-          (err) => console.log(err)
+          (err) => console.log("[彩票] 缓存写入失败 " + err)
         );
       }
     }
@@ -595,22 +589,22 @@ function API(name = "untitled", debug = false) {
             body: (subtitle ? subtitle + "\n" : "") + content_,
           });
         } else {
-          console.log(`${title}\n${subtitle}\n${content_}\n\n`);
+          console.log(`[彩票] ${title}\n${subtitle}\n${content_}\n\n`);
         }
       }
     }
 
     // other helper functions
     log(msg) {
-      if (this.debug) console.log(`[${this.name}] LOG: ${this.stringify(msg)}`);
+      if (this.debug) console.log(`[彩票] LOG: ${this.stringify(msg)}`);
     }
 
     info(msg) {
-      console.log(`[${this.name}] INFO: ${this.stringify(msg)}`);
+      console.log(`[彩票] INFO: ${this.stringify(msg)}`);
     }
 
     error(msg) {
-      console.log(`[${this.name}] ERROR: ${this.stringify(msg)}`);
+      console.log(`[彩票] ERROR: ${this.stringify(msg)}`);
     }
 
     wait(millisec) {
