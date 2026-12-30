@@ -23,7 +23,7 @@ function CaptureToken() {
     const sno = body.sno || ''
 
     if (!accessToken || !refreshToken) {
-      $.notify('重庆大学饭卡', 'Token 捕获失败', 'oauth/token 响应中未找到 access_token 或 refresh_token')
+      $.notify('重庆大学饭卡', 'Token捕获失败', 'oauth/token响应中未找到access_token或refresh_token')
       $.done()
       return
     }
@@ -47,16 +47,15 @@ function CaptureToken() {
 
     $.notify(
       '重庆大学饭卡',
-      'Token 写入成功',
-      name + ' · 学号 ' + sno + '\naccess_token + refresh_token 已保存'
+      'Token写入成功',
+      name + ' · 学号 ' + sno + '\naccess_token + refresh_token已保存'
     )
   } catch (e) {
-    $.notify('重庆大学饭卡', 'Token 解析失败', e.message || '未知错误')
+    $.notify('重庆大学饭卡', 'Token解析失败', e.message || '未知错误')
   }
   $.done()
 }
 
-/* prettier-ignore */
 function ENV() {
     const isJSBox = typeof require == "function" && typeof $jsbox != "undefined";
     return {
@@ -73,7 +72,6 @@ function ENV() {
     }
 }
 
-/* prettier-ignore */
 function HTTP(defaultOptions = {baseURL: ""}) {
     const {isQX, isLoon, isSurge, isScriptable, isNode, isBrowser, isShadowrocket, isStash,} = ENV();
     const methods = ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH"];
@@ -153,7 +151,6 @@ function HTTP(defaultOptions = {baseURL: ""}) {
     return http
 }
 
-/* prettier-ignore */
 function API(name = "untitled", debug = false) {
     const {isQX, isLoon, isSurge, isScriptable, isNode, isShadowrocket, isStash,} = ENV();
     return new (class {
@@ -187,12 +184,12 @@ function API(name = "untitled", debug = false) {
             if (isNode) {
                 let fpath = "root.json";
                 if (!this.node.fs.existsSync(fpath)) {
-                    this.node.fs.writeFileSync(fpath, JSON.stringify({}), {flag: "wx"}, (err) => console.log(err))
+                    this.node.fs.writeFileSync(fpath, JSON.stringify({}), {flag: "wx"}, (err) => console.log("[一卡通] 缓存写入失败 " + err))
                 }
                 this.root = {};
                 fpath = `${this.name}.json`;
                 if (!this.node.fs.existsSync(fpath)) {
-                    this.node.fs.writeFileSync(fpath, JSON.stringify({}), {flag: "wx"}, (err) => console.log(err));
+                    this.node.fs.writeFileSync(fpath, JSON.stringify({}), {flag: "wx"}, (err) => console.log("[一卡通] 缓存写入失败 " + err));
                     this.cache = {}
                 } else {
                     this.cache = JSON.parse(this.node.fs.readFileSync(`${this.name}.json`))
@@ -205,8 +202,8 @@ function API(name = "untitled", debug = false) {
             if (isQX) $prefs.setValueForKey(data, this.name);
             if (isLoon || isSurge || isStash || isShadowrocket) $persistentStore.write(data, this.name);
             if (isNode) {
-                this.node.fs.writeFileSync(`${this.name}.json`, data, {flag: "w"}, (err) => console.log(err));
-                this.node.fs.writeFileSync("root.json", JSON.stringify(this.root, null, 2), {flag: "w"}, (err) => console.log(err))
+                this.node.fs.writeFileSync(`${this.name}.json`, data, {flag: "w"}, (err) => console.log("[一卡通] 缓存写入失败 " + err));
+                this.node.fs.writeFileSync("root.json", JSON.stringify(this.root, null, 2), {flag: "w"}, (err) => console.log("[一卡通] 缓存写入失败 " + err))
             }
         }
 
@@ -289,21 +286,21 @@ function API(name = "untitled", debug = false) {
                     const push = require("push");
                     push.schedule({title: title, body: (subtitle ? subtitle + "\n" : "") + content_,})
                 } else {
-                    console.log(`${title}\n${subtitle}\n${content_}\n\n`)
+                    console.log(`[一卡通] ${title}\n${subtitle}\n${content_}\n\n`)
                 }
             }
         }
 
         log(msg) {
-            if (this.debug) console.log(`[${this.name}]LOG:${this.stringify(msg)}`)
+            if (this.debug) console.log(`[一卡通] LOG:${this.stringify(msg)}`)
         }
 
         info(msg) {
-            console.log(`[${this.name}]INFO:${this.stringify(msg)}`)
+            console.log(`[一卡通] INFO:${this.stringify(msg)}`)
         }
 
         error(msg) {
-            console.log(`[${this.name}]ERROR:${this.stringify(msg)}`)
+            console.log(`[一卡通] ERROR:${this.stringify(msg)}`)
         }
 
         wait(millisec) {
