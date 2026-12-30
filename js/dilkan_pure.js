@@ -2,7 +2,7 @@
  * @name dilkan
  * @desc dilkan净化
  * @author @axkrr
- * @update 2026-11-28
+ * @update 2026-12-30
 */
 
 var AD_KEYS = ["welcome", "user_center_header", "user_center_footer", "dialog_ad", "dialog_messenge",
