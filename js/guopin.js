@@ -595,7 +595,7 @@ function runApi(bodyText) {
 // 入口
 
 var finished = false;
-function finish(o) { if (finished) return; finished = true; try { $done(o); } catch (e) {} }
+function finish(o) { if (finished) return; finished = true; log('结束'); try { $done(o); } catch (e) {} }
 
 function headerMap(h) {
   var out = {}, k;
@@ -651,4 +651,3 @@ function main() {
 }
 
 try { main(); } catch (e) { log('异常: ' + (e && e.message ? e.message : e)); finish({}); }
-log('结束');
