@@ -23,6 +23,7 @@ $.msg_max_num = Number.isFinite(Number(wb_msg_max_num)) && Number(wb_msg_max_num
 $.interval_time = wb_request_time * 1 || 3000;
 
 !(async () => {
+  console.log('[微博超话] 开始签到');
   if ($.delete_cookie) {
     $.setdata('[]', 'fmz200_weibotalk_token');
     $.setdata('false', 'wb_delete_cookie');
@@ -32,29 +33,29 @@ $.interval_time = wb_request_time * 1 || 3000;
   }
   let tokens;
   try { tokens = JSON.parse(tokenList || '[]'); } catch (_) {
-    await sendMsg('⚠️ 登录信息格式错误\n请重新获取微博超话 Cookie。', {});
+    await sendMsg('⚠️ 登录信息格式错误\n请重新获取微博超话Cookie。', {});
     return;
   }
   if (!Array.isArray(tokens) || !tokens.length) {
-    await sendMsg('⚠️ 尚未获取登录信息\n请先获取微博超话 Cookie。', {});
+    await sendMsg('⚠️ 尚未获取登录信息\n请先获取微博超话Cookie。', {});
     return;
   }
   $.nicknameCache = readNicknameCache();
-  console.log(`🌟 账号数 = ${tokens.length}`);
+  console.log(`[微博超话] 账号数=${tokens.length}`);
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     $.currentToken = token;
     $.userId = token && token.userId;
-    $.userLabel = savedAccountName(token) || `账号 ${i + 1}`;
+    $.userLabel = savedAccountName(token) || `账号${i + 1}`;
     init_env();
     try {
       if (!token || !validateObject(token)) {
-        accountNotice('⚠️ 登录信息不完整', '请按原流程重新获取微博超话 Cookie。');
+        accountNotice('⚠️ 登录信息不完整', '请按原流程重新获取微博超话Cookie。');
         continue;
       }
       $.userLabel = await resolveAccountName(token, i);
       await get_all_topics();
-      console.log(`🌟 get_all_topics 执行完成，共 ${$.name_list.length} 个超话`);
+      console.log(`[微博超话] 超话列表获取完成，共${$.name_list.length}个超话`);
       if (!$.name_list.length) {
         accountNotice('⚠️ 未获取到关注的超话', $.listError || '请检查是否已关注超话，以及登录信息是否有效。');
         continue;
@@ -65,19 +66,22 @@ $.interval_time = wb_request_time * 1 || 3000;
       }
       output();
     } catch (e) {
-      console.log(`❌ 账号执行异常: ${e && e.message ? e.message : e}`);
+      console.log(`[微博超话] 账号执行异常:${e && e.message ? e.message : e}`);
       accountNotice('⚠️ 本次执行异常', '请查看运行日志，确认网络和登录信息后重试。');
     }
     if (i < tokens.length - 1) await $.wait($.interval_time);
   }
   if (isNode) {
     const t = $.totals;
-    const summary = `📊 ${tokens.length} 个账号 · 新签 ${t.success} · 已签 ${t.already} · 失败 ${t.fail}`;
+    const summary = `📊 ${tokens.length}个账号 · 新签${t.success} · 已签${t.already} · 失败${t.fail}`;
     await sendMsg([summary, ...$.nodeNotifyMsg].join('\n\n'), {});
   }
+  const total = $.totals;
+  console.log(`[微博超话] 签到结束，新签${total.success}，已签${total.already}，失败${total.fail}`);
 })().catch(e => {
+  console.log('[微博超话] 执行异常 ' + (e && e.message ? e.message : e));
   $.logErr(e);
-}).finally(() => $.done());
+}).finally(() => { console.log('[微博超话] 结束'); $.done(); });
 
 function init_env() {
   $.message = [];
@@ -98,7 +102,7 @@ function accountNotice(subtitle, body) {
   else $.msg(notificationTitle(), subtitle, body, {});
 }
 function output() {
-  const summary = `✅ 新签 ${$.successNum}　☑️ 已签 ${$.alreadyNum}　❌ 失败 ${$.failNum}`;
+  const summary = `✅ 新签${$.successNum}　☑️ 已签${$.alreadyNum}　❌ 失败${$.failNum}`;
   $.totals.success += $.successNum;
   $.totals.already += $.alreadyNum;
   $.totals.fail += $.failNum;
@@ -115,7 +119,7 @@ function output() {
   for (let page = 0; page < pages; page++) {
     const details = $.message.slice(page * $.msg_max_num, (page + 1) * $.msg_max_num);
     if (warning) details.push(warning);
-    const subtitle = summary + (pages > 1 ? ` · 第 ${page + 1}/${pages} 页` : '');
+    const subtitle = summary + (pages > 1 ? ` · 第${page + 1}/${pages}页` : '');
     accountNotice(subtitle, details.join('\n'));
   }
 }
@@ -128,14 +132,14 @@ function recordResult(name, kind, text) {
   else $.failNum++;
   const line = `${icon} ${topic} · ${cleanText(text) || '未知结果'}`;
   $.message.push(line);
-  console.log(line);
+  console.log('[微博超话] ' + line);
 }
 function cleanText(value) {
   if (typeof value !== 'string') return '';
   return value.replace(/<[^>]*>/g, '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 150);
 }
 
-// 昵称仅使用微博官方接口；不上传登录信息到第三方，也不改动原 token。
+// 昵称只走微博官方接口
 function parseObject(value) {
   try {
     const obj = typeof value === 'string' ? JSON.parse(value) : value;
@@ -177,7 +181,7 @@ function nicknameRequestOptions(url, headers) {
 function buildNicknameRequest(token) {
   const uid = String(token.userId || '');
   if (!/^\d+$/.test(uid)) return null;
-  // 如果同一 App 已抓过微博每日签到资料接口，优先复用完整签名 URL。
+  // 优先复用签到资料签名URL
   try {
     const dailyRaw = isNode ? process.env.fmz200_weibo_token : $.getdata('fmz200_weibo_token');
     const daily = JSON.parse(dailyRaw || '[]');
@@ -186,8 +190,8 @@ function buildNicknameRequest(token) {
         /^https:\/\/(api\.weibo\.cn|mapi\.weibo\.com)\/2\/users\/show\?/.test(item.signin_url || ''));
       if (match) return nicknameRequestOptions(match.signin_url, match.headers);
     }
-  } catch (_) { /* 每日签到资料不存在或损坏不影响超话签到。 */ }
-  // 否则从当前超话抓取数据中取登录参数。保留 %2B/%2F/%3D 等原始编码。
+  } catch (_) { console.log('[微博超话] 签到资料不可用'); }
+  // 抓包参数保持原编码
   const candidates = [
     { url: token.tokenUrl, body: token.tokenBody, headers: token.tokenHeaders },
     { url: token.checkinurl, body: '', headers: token.checkinHeaders }
@@ -211,7 +215,7 @@ function buildNicknameRequest(token) {
 }
 async function resolveAccountName(token, index) {
   const uid = String(token.userId || '');
-  const fallback = savedAccountName(token) || `账号 ${index + 1}`;
+  const fallback = savedAccountName(token) || `账号${index + 1}`;
   if (!/^\d+$/.test(uid)) return fallback;
   const direct = cleanText(token.screen_name) || cleanText(token.nickname) || cleanText(token.name);
   if (direct) return direct;
@@ -244,16 +248,16 @@ async function resolveAccountName(token, index) {
       } catch (_) { finish(''); }
     });
     if (!name) {
-      console.log('ℹ️ 昵称查询未成功，使用缓存名称或账号序号，不影响签到。');
+      console.log('[微博超话] 昵称查询未成功，改用缓存名称');
       return fallback;
     }
     $.nicknameCache[uid] = { name, updatedAt: Date.now() };
-    try { $.setdata(JSON.stringify($.nicknameCache), NICKNAME_CACHE_KEY); } catch (_) { /* 缓存写入失败不影响本次昵称。 */ }
+    try { $.setdata(JSON.stringify($.nicknameCache), NICKNAME_CACHE_KEY); } catch (_) { console.log('[微博超话] 昵称缓存写入失败'); }
     return name;
   } catch (_) { return fallback; }
 }
 
-// 获取所有关注的超话（新版API: POST /2/flowlist）
+// 拉取关注超话列表
 async function get_all_topics() {
   let page = 1;
   let sinceId = '';
@@ -267,14 +271,14 @@ async function get_all_topics() {
       body = modifyBodyForPagination(body, page, sinceId, maxId);
     }
     if (page > 1 && body === $.currentToken.tokenBody) {
-      console.log("❌ 分页body未变化，停止获取后续超话列表");
+      console.log("[微博超话] 分页body未变化，停止翻页");
       break;
     }
 
-    console.log(`🌟 获取超话列表，第${page}页`);
+    console.log(`[微博超话] 获取超话列表第${page}页`);
     let response = await postRequest($.currentToken.tokenUrl, $.currentToken.tokenHeaders, body);
     if (!response || !response.body) {
-      console.log("❌ 获取超话列表失败，无响应");
+      console.log("[微博超话] 获取超话列表失败，无响应");
       $.listError = "获取列表失败，请检查网络后重试";
       break;
     }
@@ -289,7 +293,7 @@ async function get_all_topics() {
     try {
       obj = JSON.parse(response.body);
     } catch (e) {
-      console.log("❌ 解析超话列表响应失败");
+      console.log("[微博超话] 解析超话列表响应失败");
       $.listError = "列表响应解析失败，请稍后重试";
       break;
     }
@@ -299,28 +303,25 @@ async function get_all_topics() {
       break;
     }
     if (obj.errmsg) {
-      $.listError = cleanText(obj.errmsg) || '登录信息可能已失效，请重新获取 Cookie';
+      $.listError = cleanText(obj.errmsg) || '登录信息可能已失效，请重新获取Cookie';
       break;
     }
 
-    // 从响应中提取 card_type=8 的超话卡片
+    // 提取超话卡片
     let foundCount = extractTopics(obj);
-    console.log(`🌟 第${page}页找到 ${foundCount} 个超话`);
+    console.log(`[微博超话] 第${page}页找到${foundCount}个超话`);
 
     if (foundCount === 0) {
       if (page === 1) {
-        console.log("❌ 第1页未找到超话，可能无关注超话或token已过期");
+        console.log("[微博超话] 第1页未找到超话，可能未关注或token过期");
       }
       hasMore = false;
       break;
     }
 
-    // 检查是否有更多页
     let moreInfo = obj.moreInfo || {};
     if (moreInfo.params && moreInfo.params.since_id) {
-      // 兼容两种分页机制：
-      // - flowlist: 无 page 参数，仅 since_id 递增
-      // - container_timeline_topicsub: page + since_id 同时递增
+      // 兼容两种分页
       const nextPage = parseInt(moreInfo.params.page || '0');
       if (nextPage && nextPage !== page) {
         page = nextPage;
@@ -335,10 +336,10 @@ async function get_all_topics() {
   }
 
   $.allnumber = $.name_list.length;
-  console.log(`🌟 共获取 ${$.allnumber} 个关注超话`);
+  console.log(`[微博超话] 共获取${$.allnumber}个关注超话`);
 }
 
-// 从响应中提取超话信息（card_type=8 的卡片）
+// 提取超话信息
 function extractTopics(obj) {
   let count = 0;
   if (!obj.items) return count;
@@ -352,14 +353,14 @@ function extractTopics(obj) {
       const data = sub.data;
       if (data.card_type !== 8) continue;
 
-      // 从 scheme 中提取超话ID: sinaweibo://pageinfo?containerid=100808xxx
+      // 从scheme取超话ID
       let match = (data.scheme || '').match(/containerid=([a-f0-9]+)/);
       if (!match) continue;
 
       let id = match[1];
-      // 去重：同一超话可能在不同分组中重复出现
+      // 跨分组去重
       if ($.seenIds.has(id)) {
-        console.log(`⏭️ 跳过重复超话: ${data.title_sub || id}`);
+        console.log(`[微博超话] 跳过重复超话:${data.title_sub || id}`);
         continue;
       }
       $.seenIds.add(id);
@@ -371,13 +372,13 @@ function extractTopics(obj) {
       $.id_list.push(id);
       $.val_list.push(desc);
       count++;
-      console.log(name, desc, id);
+      console.log('[微博超话] 超话', name, desc, id);
     }
   }
   return count;
 }
 
-// 修改POST body用于分页请求
+// 改写分页请求body
 function modifyBodyForPagination(body, page, sinceId, maxId) {
   let pairs = body.split('&');
   let result = [];
@@ -402,9 +403,9 @@ function modifyBodyForPagination(body, page, sinceId, maxId) {
     if (key === 'manualType') { addedManualType = true; result.push('manualType=scroll'); continue; }
     if (key === 'invokeType') { addedInvokeType = true; result.push('invokeType=manual'); continue; }
     if (key === 'since_id') { foundSinceId = true; result.push('since_id=' + sinceId); continue; }
-    // flowlist 不使用 page 参数，移除原有的 page 值
+    // flowlist去掉page参数
     if (key === 'page') { foundPage = true; continue; }
-    // max_id 在 flowlist 中始终为0，保留原值
+    // max_id保留原值
     if (key === 'max_id') { foundMaxId = true; result.push(pair); continue; }
     if (key === 'pagingType') { foundPagingType = true; result.push('pagingType=cursor'); continue; }
     result.push(pair);
@@ -419,7 +420,7 @@ function modifyBodyForPagination(body, page, sinceId, maxId) {
   return result.join('&');
 }
 
-// POST 请求封装
+// POST请求封装
 function postRequest(url, headersStr, body) {
   return new Promise((resolve) => {
     let headers;
@@ -437,7 +438,7 @@ function postRequest(url, headersStr, body) {
     const timer = setTimeout(() => {
       if (done) return;
       done = true;
-      console.log(`❌ POST请求超时: ${url.slice(0, 80)}`);
+      console.log(`[微博超话] POST请求超时:${url.slice(0, 80)}`);
       resolve(null);
     }, REQUEST_TIMEOUT);
     $.post(request, (error, response, data) => {
@@ -445,7 +446,7 @@ function postRequest(url, headersStr, body) {
       done = true;
       clearTimeout(timer);
       if (error) {
-        console.log(`❌ POST请求失败: ${error}`);
+        console.log(`[微博超话] POST请求失败:${error}`);
         resolve(null);
       } else {
         resolve(response);
@@ -454,7 +455,7 @@ function postRequest(url, headersStr, body) {
   });
 }
 
-// 签到：URL、请求头及调用方式沿用原版，仅调整结果记录和通知文案。
+// 签到请求沿用原版
 function checkin(id, name) {
   let sendCheckinUrl = $.currentToken.checkinurl
     .replace(/fid=[a-f0-9]+/, "fid=" + id)
@@ -507,7 +508,7 @@ function checkin(id, name) {
   });
 }
 
-// 简单的判断对象的所有属性都不为空，所有属性都符合条件才返回 true
+// 必填字段非空校验
 function validateObject(obj) {
   const required = ['userId', 'tokenUrl', 'tokenHeaders', 'tokenBody', 'checkinurl', 'checkinHeaders'];
   return required.every(key =>
@@ -517,7 +518,6 @@ function validateObject(obj) {
   );
 }
 
-// API start
+// 第三方Env
 async function sendMsg(desc, opts) { $.isNode() ? await notify.sendNotify($.name, desc) : $.msg($.name, $.subTitle || "", desc, opts) }
-function Env(t,e){class s{constructor(t){this.env=t}send(t,e="GET"){t="string"==typeof t?{url:t}:t;let s=this.get;"POST"===e&&(s=this.post);const i=new Promise(((e,i)=>{s.call(this,t,((t,s,o)=>{t?i(t):e(s)}))}));return t.timeout?((t,e=1e3)=>Promise.race([t,new Promise(((t,s)=>{setTimeout((()=>{s(new Error("请求超时"))}),e)}))]))(i,t.timeout):i}get(t){return this.send.call(this.env,t)}post(t){return this.send.call(this.env,t,"POST")}}return new class{constructor(t,e){this.logLevels={debug:0,info:1,warn:2,error:3},this.logLevelPrefixs={debug:"[DEBUG] ",info:"[INFO] ",warn:"[WARN] ",error:"[ERROR] "},this.logLevel="info",this.name=t,this.http=new s(this),this.data=null,this.dataFile="box.dat",this.logs=[],this.isMute=!1,this.isNeedRewrite=!1,this.logSeparator="\n",this.encoding="utf-8",this.startTime=(new Date).getTime(),Object.assign(this,e),this.log("",`🔔${this.name}, 开始!`)}getEnv(){return"undefined"!=typeof $environment&&$environment["surge-version"]?"Surge":"undefined"!=typeof $environment&&$environment["stash-version"]?"Stash":"undefined"!=typeof module&&module.exports?"Node.js":"undefined"!=typeof $task?"Quantumult X":"undefined"!=typeof $loon?"Loon":"undefined"!=typeof $rocket?"Shadowrocket":void 0}isNode(){return"Node.js"===this.getEnv()}isQuanX(){return"Quantumult X"===this.getEnv()}isSurge(){return"Surge"===this.getEnv()}isLoon(){return"Loon"===this.getEnv()}isShadowrocket(){return"Shadowrocket"===this.getEnv()}isStash(){return"Stash"===this.getEnv()}toObj(t,e=null){try{return JSON.parse(t)}catch{return e}}toStr(t,e=null,...s){try{return JSON.stringify(t,...s)}catch{return e}}getjson(t,e){let s=e;if(this.getdata(t))try{s=JSON.parse(this.getdata(t))}catch{}return s}setjson(t,e){try{return this.setdata(JSON.stringify(t),e)}catch{return!1}}getScript(t){return new Promise((e=>{this.get({url:t},((t,s,i)=>e(i)))}))}runScript(t,e){return new Promise((s=>{let i=this.getdata("@chavy_boxjs_userCfgs.httpapi");i=i?i.replace(/\n/g,"").trim():i;let o=this.getdata("@chavy_boxjs_userCfgs.httpapi_timeout");o=o?1*o:20,o=e&&e.timeout?e.timeout:o;const[r,a]=i.split("@"),n={url:`http://${a}/v1/scripting/evaluate`,body:{script_text:t,mock_type:"cron",timeout:o},headers:{"X-Key":r,Accept:"*/*"},policy:"DIRECT",timeout:o};this.post(n,((t,e,i)=>s(i)))})).catch((t=>this.logErr(t)))}loaddata(){if(!this.isNode())return{};{this.fs=this.fs?this.fs:require("fs"),this.path=this.path?this.path:require("path");const t=this.path.resolve(this.dataFile),e=this.path.resolve(process.cwd(),this.dataFile),s=this.fs.existsSync(t),i=!s&&this.fs.existsSync(e);if(!s&&!i)return{};{const i=s?t:e;try{return JSON.parse(this.fs.readFileSync(i))}catch(t){return{}}}}}writedata(){if(this.isNode()){this.fs=this.fs?this.fs:require("fs"),this.path=this.path?this.path:require("path");const t=this.path.resolve(this.dataFile),e=this.path.resolve(process.cwd(),this.dataFile),s=this.fs.existsSync(t),i=!s&&this.fs.existsSync(e),o=JSON.stringify(this.data);s?this.fs.writeFileSync(t,o):i?this.fs.writeFileSync(e,o):this.fs.writeFileSync(t,o)}}lodash_get(t,e,s){const i=e.replace(/\[(\d+)\]/g,".$1").split(".");let o=t;for(const t of i)if(o=Object(o)[t],void 0===o)return s;return o}lodash_set(t,e,s){return Object(t)!==t||(Array.isArray(e)||(e=e.toString().match(/[^.[\]]+/g)||[]),e.slice(0,-1).reduce(((t,s,i)=>Object(t[s])===t[s]?t[s]:t[s]=Math.abs(e[i+1])>>0==+e[i+1]?[]:{}),t)[e[e.length-1]]=s),t}getdata(t){let e=this.getval(t);if(/^@/.test(t)){const[,s,i]=/^@(.*?)\.(.*?)$/.exec(t),o=s?this.getval(s):"";if(o)try{const t=JSON.parse(o);e=t?this.lodash_get(t,i,""):e}catch(t){e=""}}return e}setdata(t,e){let s=!1;if(/^@/.test(e)){const[,i,o]=/^@(.*?)\.(.*?)$/.exec(e),r=this.getval(i),a=i?"null"===r?null:r||"{}":"{}";try{const e=JSON.parse(a);this.lodash_set(e,o,t),s=this.setval(JSON.stringify(e),i)}catch(e){const r={};this.lodash_set(r,o,t),s=this.setval(JSON.stringify(r),i)}}else s=this.setval(t,e);return s}getval(t){switch(this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":return $persistentStore.read(t);case"Quantumult X":return $prefs.valueForKey(t);case"Node.js":return this.data=this.loaddata(),this.data[t];default:return this.data&&this.data[t]||null}}setval(t,e){switch(this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":return $persistentStore.write(t,e);case"Quantumult X":return $prefs.setValueForKey(t,e);case"Node.js":return this.data=this.loaddata(),this.data[e]=t,this.writedata(),!0;default:return this.data&&this.data[e]||null}}initGotEnv(t){this.got=this.got?this.got:require("got"),this.cktough=this.cktough?this.cktough:require("tough-cookie"),this.ckjar=this.ckjar?this.ckjar:new this.cktough.CookieJar,t&&(t.headers=t.headers?t.headers:{},t&&(t.headers=t.headers?t.headers:{},void 0===t.headers.cookie&&void 0===t.headers.Cookie&&void 0===t.cookieJar&&(t.cookieJar=this.ckjar)))}get(t,e=(()=>{})){switch(t.headers&&(delete t.headers["Content-Type"],delete t.headers["Content-Length"],delete t.headers["content-type"],delete t.headers["content-length"]),t.params&&(t.url+="?"+this.queryStr(t.params)),void 0===t.followRedirect||t.followRedirect||((this.isSurge()||this.isLoon())&&(t["auto-redirect"]=!1),this.isQuanX()&&(t.opts?t.opts.redirection=!1:t.opts={redirection:!1})),this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":default:this.isSurge()&&this.isNeedRewrite&&(t.headers=t.headers||{},Object.assign(t.headers,{"X-Surge-Skip-Scripting":!1})),$httpClient.get(t,((t,s,i)=>{!t&&s&&(s.body=i,s.statusCode=s.status?s.status:s.statusCode,s.status=s.statusCode),e(t,s,i)}));break;case"Quantumult X":this.isNeedRewrite&&(t.opts=t.opts||{},Object.assign(t.opts,{hints:!1})),$task.fetch(t).then((t=>{const{statusCode:s,statusCode:i,headers:o,body:r,bodyBytes:a}=t;e(null,{status:s,statusCode:i,headers:o,body:r,bodyBytes:a},r,a)}),(t=>e(t&&t.error||"UndefinedError")));break;case"Node.js":let s=require("iconv-lite");this.initGotEnv(t),this.got(t).on("redirect",((t,e)=>{try{if(t.headers["set-cookie"]){const s=t.headers["set-cookie"].map(this.cktough.Cookie.parse).toString();s&&this.ckjar.setCookieSync(s,null),e.cookieJar=this.ckjar}}catch(t){this.logErr(t)}})).then((t=>{const{statusCode:i,statusCode:o,headers:r,rawBody:a}=t,n=s.decode(a,this.encoding);e(null,{status:i,statusCode:o,headers:r,rawBody:a,body:n},n)}),(t=>{const{message:i,response:o}=t;e(i,o,o&&s.decode(o.rawBody,this.encoding))}));break}}post(t,e=(()=>{})){const s=t.method?t.method.toLocaleLowerCase():"post";switch(t.body&&t.headers&&!t.headers["Content-Type"]&&!t.headers["content-type"]&&(t.headers["content-type"]="application/x-www-form-urlencoded"),t.headers&&(delete t.headers["Content-Length"],delete t.headers["content-length"]),void 0===t.followRedirect||t.followRedirect||((this.isSurge()||this.isLoon())&&(t["auto-redirect"]=!1),this.isQuanX()&&(t.opts?t.opts.redirection=!1:t.opts={redirection:!1})),this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":default:this.isSurge()&&this.isNeedRewrite&&(t.headers=t.headers||{},Object.assign(t.headers,{"X-Surge-Skip-Scripting":!1})),$httpClient[s](t,((t,s,i)=>{!t&&s&&(s.body=i,s.statusCode=s.status?s.status:s.statusCode,s.status=s.statusCode),e(t,s,i)}));break;case"Quantumult X":t.method=s,this.isNeedRewrite&&(t.opts=t.opts||{},Object.assign(t.opts,{hints:!1})),$task.fetch(t).then((t=>{const{statusCode:s,statusCode:i,headers:o,body:r,bodyBytes:a}=t;e(null,{status:s,statusCode:i,headers:o,body:r,bodyBytes:a},r,a)}),(t=>e(t&&t.error||"UndefinedError")));break;case"Node.js":let i=require("iconv-lite");this.initGotEnv(t);const{url:o,...r}=t;this.got[s](o,r).then((t=>{const{statusCode:s,statusCode:o,headers:r,rawBody:a}=t,n=i.decode(a,this.encoding);e(null,{status:s,statusCode:o,headers:r,rawBody:a,body:n},n)}),(t=>{const{message:s,response:o}=t;e(s,o,o&&i.decode(o.rawBody,this.encoding))}));break}}time(t,e=null){const s=e?new Date(e):new Date;let i={"M+":s.getMonth()+1,"d+":s.getDate(),"H+":s.getHours(),"m+":s.getMinutes(),"s+":s.getSeconds(),"q+":Math.floor((s.getMonth()+3)/3),S:s.getMilliseconds()};/(y+)/.test(t)&&(t=t.replace(RegExp.$1,(s.getFullYear()+"").substr(4-RegExp.$1.length)));for(let e in i)new RegExp("("+e+")").test(t)&&(t=t.replace(RegExp.$1,1==RegExp.$1.length?i[e]:("00"+i[e]).substr((""+i[e]).length)));return t}queryStr(t){let e="";for(const s in t){let i=t[s];null!=i&&""!==i&&("object"==typeof i&&(i=JSON.stringify(i)),e+=`${s}=${i}&`)}return e=e.substring(0,e.length-1),e}msg(e=t,s="",i="",o={}){const r=t=>{const{$open:e,$copy:s,$media:i,$mediaMime:o}=t;switch(typeof t){case void 0:return t;case"string":switch(this.getEnv()){case"Surge":case"Stash":default:return{url:t};case"Loon":case"Shadowrocket":return t;case"Quantumult X":return{"open-url":t};case"Node.js":return}case"object":switch(this.getEnv()){case"Surge":case"Stash":case"Shadowrocket":default:{const r={};let a=t.openUrl||t.url||t["open-url"]||e;a&&Object.assign(r,{action:"open-url",url:a});let n=t["update-pasteboard"]||t.updatePasteboard||s;if(n&&Object.assign(r,{action:"clipboard",text:n}),i){let t,e,s;if(i.startsWith("http"))t=i;else if(i.startsWith("data:")){const[t]=i.split(";"),[,o]=i.split(",");e=o,s=t.replace("data:","")}else{e=i,s=(t=>{const e={JVBERi0:"application/pdf",R0lGODdh:"image/gif",R0lGODlh:"image/gif",iVBORw0KGgo:"image/png","/9j/":"image/jpg"};for(var s in e)if(0===t.indexOf(s))return e[s];return null})(i)}Object.assign(r,{"media-url":t,"media-base64":e,"media-base64-mime":o??s})}return Object.assign(r,{"auto-dismiss":t["auto-dismiss"],sound:t.sound}),r}case"Loon":{const s={};let o=t.openUrl||t.url||t["open-url"]||e;o&&Object.assign(s,{openUrl:o});let r=t.mediaUrl||t["media-url"];return i?.startsWith("http")&&(r=i),r&&Object.assign(s,{mediaUrl:r}),console.log(JSON.stringify(s)),s}case"Quantumult X":{const o={};let r=t["open-url"]||t.url||t.openUrl||e;r&&Object.assign(o,{"open-url":r});let a=t["media-url"]||t.mediaUrl;i?.startsWith("http")&&(a=i),a&&Object.assign(o,{"media-url":a});let n=t["update-pasteboard"]||t.updatePasteboard||s;return n&&Object.assign(o,{"update-pasteboard":n}),console.log(JSON.stringify(o)),o}case"Node.js":return}default:return}};if(!this.isMute)switch(this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":default:$notification.post(e,s,i,r(o));break;case"Quantumult X":$notify(e,s,i,r(o));break;case"Node.js":break}if(!this.isMuteLog){let t=["","==============📣系统通知📣=============="];t.push(e),s&&t.push(s),i&&t.push(i),console.log(t.join("\n")),this.logs=this.logs.concat(t)}}debug(...t){this.logLevels[this.logLevel]<=this.logLevels.debug&&(t.length>0&&(this.logs=[...this.logs,...t]),console.log(`${this.logLevelPrefixs.debug}${t.map((t=>t??String(t))).join(this.logSeparator)}`))}info(...t){this.logLevels[this.logLevel]<=this.logLevels.info&&(t.length>0&&(this.logs=[...this.logs,...t]),console.log(`${this.logLevelPrefixs.info}${t.map((t=>t??String(t))).join(this.logSeparator)}`))}warn(...t){this.logLevels[this.logLevel]<=this.logLevels.warn&&(t.length>0&&(this.logs=[...this.logs,...t]),console.log(`${this.logLevelPrefixs.warn}${t.map((t=>t??String(t))).join(this.logSeparator)}`))}error(...t){this.logLevels[this.logLevel]<=this.logLevels.error&&(t.length>0&&(this.logs=[...this.logs,...t]),console.log(`${this.logLevelPrefixs.error}${t.map((t=>t??String(t))).join(this.logSeparator)}`))}log(...t){t.length>0&&(this.logs=[...this.logs,...t]),console.log(t.map((t=>t??String(t))).join(this.logSeparator))}logErr(t,e){switch(this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":case"Quantumult X":default:this.log("",`❗️${this.name}, 错误!`,e,t);break;case"Node.js":this.log("",`❗️${this.name}, 错误!`,e,void 0!==t.message?t.message:t,t.stack);break}}wait(t){return new Promise((e=>setTimeout(e,t)))}done(t={}){const e=((new Date).getTime()-this.startTime)/1e3;switch(this.log("",`🔔${this.name}, 结束! 🕛 ${e} 秒`),this.log(),this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":case"Quantumult X":default:$done(t);break;case"Node.js":process.exit(1)}}}(t,e)}
-// API end
+function Env(t,e){class s{constructor(t){this.env=t}send(t,e="GET"){t="string"==typeof t?{url:t}:t;let s=this.get;"POST"===e&&(s=this.post);const i=new Promise(((e,i)=>{s.call(this,t,((t,s,o)=>{t?i(t):e(s)}))}));return t.timeout?((t,e=1e3)=>Promise.race([t,new Promise(((t,s)=>{setTimeout((()=>{s(new Error("请求超时"))}),e)}))]))(i,t.timeout):i}get(t){return this.send.call(this.env,t)}post(t){return this.send.call(this.env,t,"POST")}}return new class{constructor(t,e){this.logLevels={debug:0,info:1,warn:2,error:3},this.logLevelPrefixs={debug:"[DEBUG] ",info:"[INFO] ",warn:"[WARN] ",error:"[ERROR] "},this.logLevel="info",this.name=t,this.http=new s(this),this.data=null,this.dataFile="box.dat",this.logs=[],this.isMute=!1,this.isNeedRewrite=!1,this.logSeparator="\n",this.encoding="utf-8",this.startTime=(new Date).getTime(),Object.assign(this,e),this.log("",`🔔${this.name}, 开始!`)}getEnv(){return"undefined"!=typeof $environment&&$environment["surge-version"]?"Surge":"undefined"!=typeof $environment&&$environment["stash-version"]?"Stash":"undefined"!=typeof module&&module.exports?"Node.js":"undefined"!=typeof $task?"Quantumult X":"undefined"!=typeof $loon?"Loon":"undefined"!=typeof $rocket?"Shadowrocket":void 0}isNode(){return"Node.js"===this.getEnv()}isQuanX(){return"Quantumult X"===this.getEnv()}isSurge(){return"Surge"===this.getEnv()}isLoon(){return"Loon"===this.getEnv()}isShadowrocket(){return"Shadowrocket"===this.getEnv()}isStash(){return"Stash"===this.getEnv()}toObj(t,e=null){try{return JSON.parse(t)}catch{return e}}toStr(t,e=null,...s){try{return JSON.stringify(t,...s)}catch{return e}}getjson(t,e){let s=e;if(this.getdata(t))try{s=JSON.parse(this.getdata(t))}catch{}return s}setjson(t,e){try{return this.setdata(JSON.stringify(t),e)}catch{return!1}}getScript(t){return new Promise((e=>{this.get({url:t},((t,s,i)=>e(i)))}))}runScript(t,e){return new Promise((s=>{let i=this.getdata("@chavy_boxjs_userCfgs.httpapi");i=i?i.replace(/\n/g,"").trim():i;let o=this.getdata("@chavy_boxjs_userCfgs.httpapi_timeout");o=o?1*o:20,o=e&&e.timeout?e.timeout:o;const[r,a]=i.split("@"),n={url:`http://${a}/v1/scripting/evaluate`,body:{script_text:t,mock_type:"cron",timeout:o},headers:{"X-Key":r,Accept:"*/*"},policy:"DIRECT",timeout:o};this.post(n,((t,e,i)=>s(i)))})).catch((t=>this.logErr(t)))}loaddata(){if(!this.isNode())return{};{this.fs=this.fs?this.fs:require("fs"),this.path=this.path?this.path:require("path");const t=this.path.resolve(this.dataFile),e=this.path.resolve(process.cwd(),this.dataFile),s=this.fs.existsSync(t),i=!s&&this.fs.existsSync(e);if(!s&&!i)return{};{const i=s?t:e;try{return JSON.parse(this.fs.readFileSync(i))}catch(t){return{}}}}}writedata(){if(this.isNode()){this.fs=this.fs?this.fs:require("fs"),this.path=this.path?this.path:require("path");const t=this.path.resolve(this.dataFile),e=this.path.resolve(process.cwd(),this.dataFile),s=this.fs.existsSync(t),i=!s&&this.fs.existsSync(e),o=JSON.stringify(this.data);s?this.fs.writeFileSync(t,o):i?this.fs.writeFileSync(e,o):this.fs.writeFileSync(t,o)}}lodash_get(t,e,s){const i=e.replace(/\[(\d+)\]/g,".$1").split(".");let o=t;for(const t of i)if(o=Object(o)[t],void 0===o)return s;return o}lodash_set(t,e,s){return Object(t)!==t||(Array.isArray(e)||(e=e.toString().match(/[^.[\]]+/g)||[]),e.slice(0,-1).reduce(((t,s,i)=>Object(t[s])===t[s]?t[s]:t[s]=Math.abs(e[i+1])>>0==+e[i+1]?[]:{}),t)[e[e.length-1]]=s),t}getdata(t){let e=this.getval(t);if(/^@/.test(t)){const[,s,i]=/^@(.*?)\.(.*?)$/.exec(t),o=s?this.getval(s):"";if(o)try{const t=JSON.parse(o);e=t?this.lodash_get(t,i,""):e}catch(t){e=""}}return e}setdata(t,e){let s=!1;if(/^@/.test(e)){const[,i,o]=/^@(.*?)\.(.*?)$/.exec(e),r=this.getval(i),a=i?"null"===r?null:r||"{}":"{}";try{const e=JSON.parse(a);this.lodash_set(e,o,t),s=this.setval(JSON.stringify(e),i)}catch(e){const r={};this.lodash_set(r,o,t),s=this.setval(JSON.stringify(r),i)}}else s=this.setval(t,e);return s}getval(t){switch(this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":return $persistentStore.read(t);case"Quantumult X":return $prefs.valueForKey(t);case"Node.js":return this.data=this.loaddata(),this.data[t];default:return this.data&&this.data[t]||null}}setval(t,e){switch(this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":return $persistentStore.write(t,e);case"Quantumult X":return $prefs.setValueForKey(t,e);case"Node.js":return this.data=this.loaddata(),this.data[e]=t,this.writedata(),!0;default:return this.data&&this.data[e]||null}}initGotEnv(t){this.got=this.got?this.got:require("got"),this.cktough=this.cktough?this.cktough:require("tough-cookie"),this.ckjar=this.ckjar?this.ckjar:new this.cktough.CookieJar,t&&(t.headers=t.headers?t.headers:{},t&&(t.headers=t.headers?t.headers:{},void 0===t.headers.cookie&&void 0===t.headers.Cookie&&void 0===t.cookieJar&&(t.cookieJar=this.ckjar)))}get(t,e=(()=>{})){switch(t.headers&&(delete t.headers["Content-Type"],delete t.headers["Content-Length"],delete t.headers["content-type"],delete t.headers["content-length"]),t.params&&(t.url+="?"+this.queryStr(t.params)),void 0===t.followRedirect||t.followRedirect||((this.isSurge()||this.isLoon())&&(t["auto-redirect"]=!1),this.isQuanX()&&(t.opts?t.opts.redirection=!1:t.opts={redirection:!1})),this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":default:this.isSurge()&&this.isNeedRewrite&&(t.headers=t.headers||{},Object.assign(t.headers,{"X-Surge-Skip-Scripting":!1})),$httpClient.get(t,((t,s,i)=>{!t&&s&&(s.body=i,s.statusCode=s.status?s.status:s.statusCode,s.status=s.statusCode),e(t,s,i)}));break;case"Quantumult X":this.isNeedRewrite&&(t.opts=t.opts||{},Object.assign(t.opts,{hints:!1})),$task.fetch(t).then((t=>{const{statusCode:s,statusCode:i,headers:o,body:r,bodyBytes:a}=t;e(null,{status:s,statusCode:i,headers:o,body:r,bodyBytes:a},r,a)}),(t=>e(t&&t.error||"UndefinedError")));break;case"Node.js":let s=require("iconv-lite");this.initGotEnv(t),this.got(t).on("redirect",((t,e)=>{try{if(t.headers["set-cookie"]){const s=t.headers["set-cookie"].map(this.cktough.Cookie.parse).toString();s&&this.ckjar.setCookieSync(s,null),e.cookieJar=this.ckjar}}catch(t){this.logErr(t)}})).then((t=>{const{statusCode:i,statusCode:o,headers:r,rawBody:a}=t,n=s.decode(a,this.encoding);e(null,{status:i,statusCode:o,headers:r,rawBody:a,body:n},n)}),(t=>{const{message:i,response:o}=t;e(i,o,o&&s.decode(o.rawBody,this.encoding))}));break}}post(t,e=(()=>{})){const s=t.method?t.method.toLocaleLowerCase():"post";switch(t.body&&t.headers&&!t.headers["Content-Type"]&&!t.headers["content-type"]&&(t.headers["content-type"]="application/x-www-form-urlencoded"),t.headers&&(delete t.headers["Content-Length"],delete t.headers["content-length"]),void 0===t.followRedirect||t.followRedirect||((this.isSurge()||this.isLoon())&&(t["auto-redirect"]=!1),this.isQuanX()&&(t.opts?t.opts.redirection=!1:t.opts={redirection:!1})),this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":default:this.isSurge()&&this.isNeedRewrite&&(t.headers=t.headers||{},Object.assign(t.headers,{"X-Surge-Skip-Scripting":!1})),$httpClient[s](t,((t,s,i)=>{!t&&s&&(s.body=i,s.statusCode=s.status?s.status:s.statusCode,s.status=s.statusCode),e(t,s,i)}));break;case"Quantumult X":t.method=s,this.isNeedRewrite&&(t.opts=t.opts||{},Object.assign(t.opts,{hints:!1})),$task.fetch(t).then((t=>{const{statusCode:s,statusCode:i,headers:o,body:r,bodyBytes:a}=t;e(null,{status:s,statusCode:i,headers:o,body:r,bodyBytes:a},r,a)}),(t=>e(t&&t.error||"UndefinedError")));break;case"Node.js":let i=require("iconv-lite");this.initGotEnv(t);const{url:o,...r}=t;this.got[s](o,r).then((t=>{const{statusCode:s,statusCode:o,headers:r,rawBody:a}=t,n=i.decode(a,this.encoding);e(null,{status:s,statusCode:o,headers:r,rawBody:a,body:n},n)}),(t=>{const{message:s,response:o}=t;e(s,o,o&&i.decode(o.rawBody,this.encoding))}));break}}time(t,e=null){const s=e?new Date(e):new Date;let i={"M+":s.getMonth()+1,"d+":s.getDate(),"H+":s.getHours(),"m+":s.getMinutes(),"s+":s.getSeconds(),"q+":Math.floor((s.getMonth()+3)/3),S:s.getMilliseconds()};/(y+)/.test(t)&&(t=t.replace(RegExp.$1,(s.getFullYear()+"").substr(4-RegExp.$1.length)));for(let e in i)new RegExp("("+e+")").test(t)&&(t=t.replace(RegExp.$1,1==RegExp.$1.length?i[e]:("00"+i[e]).substr((""+i[e]).length)));return t}queryStr(t){let e="";for(const s in t){let i=t[s];null!=i&&""!==i&&("object"==typeof i&&(i=JSON.stringify(i)),e+=`${s}=${i}&`)}return e=e.substring(0,e.length-1),e}msg(e=t,s="",i="",o={}){const r=t=>{const{$open:e,$copy:s,$media:i,$mediaMime:o}=t;switch(typeof t){case void 0:return t;case"string":switch(this.getEnv()){case"Surge":case"Stash":default:return{url:t};case"Loon":case"Shadowrocket":return t;case"Quantumult X":return{"open-url":t};case"Node.js":return}case"object":switch(this.getEnv()){case"Surge":case"Stash":case"Shadowrocket":default:{const r={};let a=t.openUrl||t.url||t["open-url"]||e;a&&Object.assign(r,{action:"open-url",url:a});let n=t["update-pasteboard"]||t.updatePasteboard||s;if(n&&Object.assign(r,{action:"clipboard",text:n}),i){let t,e,s;if(i.startsWith("http"))t=i;else if(i.startsWith("data:")){const[t]=i.split(";"),[,o]=i.split(",");e=o,s=t.replace("data:","")}else{e=i,s=(t=>{const e={JVBERi0:"application/pdf",R0lGODdh:"image/gif",R0lGODlh:"image/gif",iVBORw0KGgo:"image/png","/9j/":"image/jpg"};for(var s in e)if(0===t.indexOf(s))return e[s];return null})(i)}Object.assign(r,{"media-url":t,"media-base64":e,"media-base64-mime":o??s})}return Object.assign(r,{"auto-dismiss":t["auto-dismiss"],sound:t.sound}),r}case"Loon":{const s={};let o=t.openUrl||t.url||t["open-url"]||e;o&&Object.assign(s,{openUrl:o});let r=t.mediaUrl||t["media-url"];return i?.startsWith("http")&&(r=i),r&&Object.assign(s,{mediaUrl:r}),console.log("[微博超话] "+JSON.stringify(s)),s}case"Quantumult X":{const o={};let r=t["open-url"]||t.url||t.openUrl||e;r&&Object.assign(o,{"open-url":r});let a=t["media-url"]||t.mediaUrl;i?.startsWith("http")&&(a=i),a&&Object.assign(o,{"media-url":a});let n=t["update-pasteboard"]||t.updatePasteboard||s;return n&&Object.assign(o,{"update-pasteboard":n}),console.log("[微博超话] "+JSON.stringify(o)),o}case"Node.js":return}default:return}};if(!this.isMute)switch(this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":default:$notification.post(e,s,i,r(o));break;case"Quantumult X":$notify(e,s,i,r(o));break;case"Node.js":break}if(!this.isMuteLog){let t=["","==============📣系统通知📣=============="];t.push(e),s&&t.push(s),i&&t.push(i),console.log("[微博超话] "+t.join("\n")),this.logs=this.logs.concat(t)}}debug(...t){this.logLevels[this.logLevel]<=this.logLevels.debug&&(t.length>0&&(this.logs=[...this.logs,...t]),console.log(`[微博超话] ${this.logLevelPrefixs.debug}${t.map((t=>t??String(t))).join(this.logSeparator)}`))}info(...t){this.logLevels[this.logLevel]<=this.logLevels.info&&(t.length>0&&(this.logs=[...this.logs,...t]),console.log(`[微博超话] ${this.logLevelPrefixs.info}${t.map((t=>t??String(t))).join(this.logSeparator)}`))}warn(...t){this.logLevels[this.logLevel]<=this.logLevels.warn&&(t.length>0&&(this.logs=[...this.logs,...t]),console.log(`[微博超话] ${this.logLevelPrefixs.warn}${t.map((t=>t??String(t))).join(this.logSeparator)}`))}error(...t){this.logLevels[this.logLevel]<=this.logLevels.error&&(t.length>0&&(this.logs=[...this.logs,...t]),console.log(`[微博超话] ${this.logLevelPrefixs.error}${t.map((t=>t??String(t))).join(this.logSeparator)}`))}log(...t){t.length>0&&(this.logs=[...this.logs,...t]),console.log("[微博超话] "+t.map((t=>t??String(t))).join(this.logSeparator))}logErr(t,e){switch(this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":case"Quantumult X":default:this.log("",`❗️${this.name}, 错误!`,e,t);break;case"Node.js":this.log("",`❗️${this.name}, 错误!`,e,void 0!==t.message?t.message:t,t.stack);break}}wait(t){return new Promise((e=>setTimeout(e,t)))}done(t={}){const e=((new Date).getTime()-this.startTime)/1e3;switch(this.log("",`🔔${this.name}, 结束! 🕛 ${e} 秒`),this.log(),this.getEnv()){case"Surge":case"Loon":case"Stash":case"Shadowrocket":case"Quantumult X":default:$done(t);break;case"Node.js":process.exit(1)}}}(t,e)}
