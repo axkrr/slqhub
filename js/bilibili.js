@@ -27,11 +27,14 @@ const generateSign = body => md5(
 
 !(async () => {
     if ("object" === typeof $response) {
-        await genQr();          // 重写-响应 → 生成二维码并推送
+        // 重写-响应
+        await genQr();
     } else if ("object" === typeof $request) {
-        await pollQrOnce();     // 重写-请求 → APP流量驱动轮询(秒级)
+        // 重写-请求
+        await pollQrOnce();
     } else {
-        await pollQrLoop();     // 定时任务 → 兜底轮询(每分钟)
+        // 定时兜底
+        await pollQrLoop();
     }
 })()
     .catch((e) => $.logErr(e))
