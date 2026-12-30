@@ -24,17 +24,20 @@ var LAN_RE = /^http:\/\/([0-9]{1,3}(?:\.[0-9]{1,3}){3}):8199\/([a-z0-9]{6,32})\/
 var SECRET_RE = /^[a-z0-9]{6,32}$/;
 var RETRY_MS = 60000;
 
-// 读存储
 function loadBox() {
   try {
     var raw = $persistentStore.read(BOX_KEY);
     var obj = raw ? JSON.parse(raw) : {};
     return obj && typeof obj === "object" ? obj : {};
-  } catch (e) { return {}; }
+  } catch (e) {
+    console.log("[Dilkan] 存储解析失败 " + e);
+    return {};
+  }
 }
-// 写存储
 function saveBox(box) {
-  try { $persistentStore.write(JSON.stringify(box), BOX_KEY); } catch (e) {}
+  try { $persistentStore.write(JSON.stringify(box), BOX_KEY); } catch (e) {
+    console.log("[Dilkan] 存储写入失败 " + e);
+  }
 }
 function read(key) {
   var v = loadBox()[key];
@@ -59,12 +62,10 @@ function header(headers, name) {
   for (var k in headers) if (String(k).toLowerCase() === name) return headers[k] || "";
   return "";
 }
-// 掩码
 function mask(token) {
   return token.slice(0, 6) + "…" + token.slice(-4);
 }
 
-// 通知摘要
 function summary(token) {
   var lines = [mask(token)];
   var uid = read(K_UID);
@@ -74,7 +75,6 @@ function summary(token) {
   return lines.join("\n");
 }
 
-// 校验token
 function validate(candidate, url) {
   if (!candidate) return "empty";
   if (!API_RE.test(url)) return "not-dilkan-api";
@@ -121,6 +121,7 @@ function recordMember(body) {
 
 function push(token, box, stamp, done) {
   write(K_TRY, JSON.stringify({ stamp: stamp, at: Date.now() }));
+  var t0 = Date.now();
   $httpClient.post({
     url: "http://" + box.host + ":8199/" + box.secret + "/save",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -131,11 +132,14 @@ function push(token, box, stamp, done) {
     if (!error && status === 200 && body.indexOf("已写入电视本机") >= 0) {
       write(K_PUSHED, stamp);
       notify("已写入电视", mask(token));
+      console.log("[Dilkan] 推送电视成功 状态" + status + " 耗时" + (Date.now() - t0) + "ms");
     } else if (status === 404) {
       forget();
       notify("电视密钥失效", "重新扫描电视二维码");
+      console.log("[Dilkan] 电视密钥失效 状态" + status + " 耗时" + (Date.now() - t0) + "ms");
     } else {
       notify("写入未确认", "稍后自动重试");
+      console.log("[Dilkan] 推送未确认 状态" + status + " 耗时" + (Date.now() - t0) + "ms" + " 响应" + body.slice(0, 160));
     }
     done();
   });
@@ -154,6 +158,7 @@ function sync(done) {
 }
 
 // 入口
+console.log("[Dilkan] 开始运行");
 var request = (typeof $request !== "undefined" && $request) || {};
 var headers = request.headers || {};
 var url = String(request.url || "");
@@ -165,6 +170,7 @@ if (arg("reset") === "1") {
   write(K_SEEN_AT, "");
   forget();
   notify("已清除", "token与电视地址已重置");
+  console.log("[Dilkan] 已清除本地数据");
   $done({});
 } else {
   var manualUrl = LAN_RE.exec(arg("url"));
@@ -186,6 +192,7 @@ if (arg("reset") === "1") {
     var reason = manual ? (TOKEN_RE.test(manual) ? "" : "manual-format") : validate(live, url);
     if (reason) {
       if (live || reason !== "empty") write(K_REJECT, reason + "@" + Date.now());
+      console.log("[Dilkan] 未命中token，原因" + reason);
     } else {
       var changed = read(K_TOKEN) !== live;
       write(K_TOKEN, live);
@@ -197,8 +204,12 @@ if (arg("reset") === "1") {
         write(K_PUSHED, "");
         write(K_TRY, "");
         notify("已抓取token", summary(live));
+        console.log("[Dilkan] 已抓取token " + mask(live));
       }
     }
   }
-  sync(function () { $done({}); });
+  sync(function () {
+    console.log("[Dilkan] 结束");
+    $done({});
+  });
 }
