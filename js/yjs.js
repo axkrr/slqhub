@@ -5,8 +5,8 @@
  * @update 2026-11-10
 */
 var CFG = {
-  preset: 'full',   // splash只清开屏|full默认|aggressive连运营tab
-  fill: 'empty',    // []或null
+  preset: 'full',   // 净化预设
+  fill: 'empty',    // 空值填充
   verbose: true
 };
 
