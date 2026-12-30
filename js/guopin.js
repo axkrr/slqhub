@@ -2,7 +2,7 @@
  * @name gp
  * @desc 国聘净化
  * @author @axkrr
- * @update 2026-11-06
+ * @update 2026-12-30
 */
 
 var CFG = {
