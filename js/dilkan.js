@@ -2,7 +2,7 @@
  * @name dilkan-token
  * @desc Dilkan会员token抓取与同步
  * @author @axkrr
- * @update 2026-11-27
+ * @update 2026-12-30
 */
 
 // BoxJS存储键
