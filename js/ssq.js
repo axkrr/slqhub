@@ -429,15 +429,12 @@ function API(name = "untitled", debug = false) {
       };
     }
 
-    // persistence
-    // initialize cache
     initCache() {
       if (isQX) this.cache = JSON.parse($prefs.valueForKey(this.name) || "{}");
       if (isLoon || isSurge)
         this.cache = JSON.parse($persistentStore.read(this.name) || "{}");
 
       if (isNode) {
-        // create a json for root cache
         let fpath = "root.json";
         if (!this.node.fs.existsSync(fpath)) {
           this.node.fs.writeFileSync(
@@ -470,7 +467,6 @@ function API(name = "untitled", debug = false) {
       }
     }
 
-    // store cache
     persistCache() {
       const data = JSON.stringify(this.cache, null, 2);
       if (isQX) $prefs.setValueForKey(data, this.name);
@@ -551,7 +547,6 @@ function API(name = "untitled", debug = false) {
       this.persistCache();
     }
 
-    // notification
     notify(title, subtitle = "", content = "", options = {}) {
       const openURL = options["open-url"];
       const mediaURL = options["media-url"];
@@ -594,7 +589,6 @@ function API(name = "untitled", debug = false) {
       }
     }
 
-    // other helper functions
     log(msg) {
       if (this.debug) console.log(`[彩票] LOG: ${this.stringify(msg)}`);
     }
