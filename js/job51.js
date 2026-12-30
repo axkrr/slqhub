@@ -2,7 +2,7 @@
  * @name job51
  * @desc 前程无忧净化
  * @author @axkrr
- * @update 2026-12-01
+ * @update 2026-12-30
 */
 
 const ENDPOINTS = [
