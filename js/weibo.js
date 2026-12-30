@@ -2,7 +2,7 @@
  * @name wb
  * @desc checkin
  * @author @fmz200,@axkrr
- * @update 2026-09-08
+ * @update 2026-12-30
 */
 
 const $ = new Env("微博签到");
