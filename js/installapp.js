@@ -1,8 +1,8 @@
 /**
  * @name installapp
  * @desc IPATool辅助安装IPA工具
- * @author @githubdulong
- * @update 2026-05-18
+ * @author @githubdulong,@axkrr
+ * @update 2026-12-30
 */
 
 const { name, displayVersion, bundleId, fileName } = Object.fromEntries(
