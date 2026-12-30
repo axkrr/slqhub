@@ -342,6 +342,13 @@ async function runSignIn() {
   lines.push(memberLine);
   if (lines.every((line) => line.includes('CK 已失效'))) {
     notify('高德打车签到', '❌ CK 已失效，请开启 GetCookie 进打车福利中心重新抓取');
+    return;
+  }
+  const okLines = lines.filter((line) => line.startsWith('✅'));
+  if (okLines.length === 1) {
+    notify('高德打车签到', okLines[0].replace(/^(✅\s*)(旧渠道|新渠道)：/, '$1'));
+  } else if (okLines.length > 1) {
+    notify('高德打车签到', okLines.join('\n'));
   } else {
     notify('高德打车签到', lines.join('\n'));
   }
