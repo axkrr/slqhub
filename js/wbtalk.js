@@ -2,7 +2,7 @@
  * @name wbch
  * @desc checkin
  * @author @Evilbutcher,@toulanboy,@fmz200,@axkrr
- * @update 2026-09-08
+ * @update 2026-12-30
 */
 
 const $ = new Env("微博超话签到");
