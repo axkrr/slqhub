@@ -2,7 +2,7 @@
  * @name zlzp
  * @desc 智联招聘净化
  * @author @axkrr
- * @update 2026-12-01
+ * @update 2026-12-30
 */
 
 const FEED_PROMO_TYPES = [4, 10];
