@@ -25,7 +25,7 @@ if (body) {
             console.log("[航旅纵横] 已清空广告位");
         }
     } catch (e) {
-        console.log("航旅纵横脚本解析失败");
+        console.log("[航旅纵横] 解析失败");
     }
 }
 $done({ body });
