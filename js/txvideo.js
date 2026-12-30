@@ -34,9 +34,9 @@
   ];
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
-  // 播放器贴片广告(前贴/中插)，body tag2 为广告单列表
+  // 贴片广告tag2
   const JCE_ROLL_ADS = [129278, 130273];
-  // 暂停广告，body tag1.tag1 为包着广告单列表的 simple list
+  // 暂停广告tag1
   const JCE_PAUSE_AD = 129196;
   const DROP = {};
 
@@ -762,7 +762,7 @@
       }
       $done(r ? { body: r } : {});
     } catch (e) {
-      console.log("txvideo-ad-clean: " + e);
+      console.log("[腾讯视频] 处理异常 " + e);
       $done({});
     }
   }
