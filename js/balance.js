@@ -2,7 +2,7 @@
  * @name balance
  * @desc 捕获一卡通JWT令牌
  * @author @axkrr
- * @update 2026-06-24
+ * @update 2026-12-30
 */
 
 const APIKey = 'CQU'
