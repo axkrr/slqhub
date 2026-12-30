@@ -2,7 +2,7 @@
  * @name cpcx
  * @desc 彩票查询
  * @author @evilbutcher,@Phantom,@axkrr
- * @update 2026-09-11
+ * @update 2026-12-30
 */
 
 const $ = new API("ssq", true);
