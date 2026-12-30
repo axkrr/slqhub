@@ -2,7 +2,7 @@
  * @name liepin
  * @desc 猎聘净化
  * @author @axkrr
- * @update 2026-12-01
+ * @update 2026-12-30
 */
 
 const ENDPOINTS = [
