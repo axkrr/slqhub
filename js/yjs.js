@@ -2,7 +2,7 @@
  * @name yjs
  * @desc 应届生求职净化
  * @author @axkrr
- * @update 2026-11-10
+ * @update 2026-12-30
 */
 var CFG = {
   preset: 'full',   // 净化预设
