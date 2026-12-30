@@ -17,7 +17,7 @@ if (body) {
         if (obj.data) {
             if (obj.data.screen_ad) delete obj.data.screen_ad;
             if (obj.data.splash) delete obj.data.splash;
-            obj.data.is_show_ad = false; 
+            obj.data.is_show_ad = false;
             obj.data.ad_config = [];
         }
     }
