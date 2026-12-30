@@ -166,7 +166,7 @@ function filterAssistant(url, body) {
         }
     }
 
-    // 消息页顶部互动与感兴趣入口由IM配置下发
+    // IM配置开关
     if (s.path.endsWith(IM_CONFIG_PATH) && obj.resultbody.clientConfig) {
         const cc = obj.resultbody.clientConfig;
         for (const k of ["IMActivityEnable", "isPushSwitchGiftsCallback"]) {
@@ -190,13 +190,15 @@ function filterAssistant(url, body) {
 }
 
 (function main() {
+    console.log("[前程无忧] 开始净化");
     try {
         const s = splitUrl($request.url);
-        if (!s) { $done({}); return; }
+        if (!s) { console.log("[前程无忧] URL解析失败"); $done({}); return; }
 
         // 必须204
         if (typeof $response === "undefined") {
             if (TRACKERS.some((t) => t.test(s.host))) {
+                console.log("[前程无忧] 追踪域" + s.host + " 返回204");
                 $done({ response: { status: 204, headers: { "Content-Length": "0" }, body: "" } });
                 return;
             }
@@ -205,9 +207,10 @@ function filterAssistant(url, body) {
                 const o = parse($request.body);
                 if (!o) break;
                 const out = r.run(o);
-                if (out) { $done({ body: JSON.stringify(out) }); return; }
+                if (out) { console.log("[前程无忧] 改写请求 " + s.path); $done({ body: JSON.stringify(out) }); return; }
                 break;
             }
+            console.log("[前程无忧] 请求未命中 " + s.path);
             $done({});
             return;
         }
@@ -216,10 +219,14 @@ function filterAssistant(url, body) {
             || filterCardList($request.url, $response.body)
             || filterDynamic($request.url, $response.body)
             || filterAssistant($request.url, $response.body);
-        if (!out) { $done({}); return; }
+        if (!out) { console.log("[前程无忧] 响应未命中 " + s.path); $done({}); return; }
+        console.log("[前程无忧] 已净化 " + s.path + " 长度" + out.length);
         $done({ body: out });
     } catch (e) {
+        console.log("[前程无忧] 处理失败 " + e);
         $done({});
+    } finally {
+        console.log("[前程无忧] 结束");
     }
 })();
 
