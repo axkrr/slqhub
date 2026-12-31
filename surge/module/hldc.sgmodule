@@ -1,8 +1,8 @@
 #!name=哈啰单车
-#!desc=打开小程序-奖励中心触发获取token
+#!desc=哈啰单车token抓取
 #!category=cookie
 #!author=@Sliverkiss,@axkrr
-#!icon=https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Category_Bike.png
+#!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/hldc.png
 #!update=2026-09-16
 
 [Script]

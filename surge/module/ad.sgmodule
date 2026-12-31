@@ -1,6 +1,6 @@
 #!name=广告平台拦截器
-#!desc=广告净化基础，只针对广告平台
-#!category=iKeLee
+#!desc=广告平台净化
+#!category=ikelee
 #!author=@可莉🅥
 #!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/adblocker.png
 #!update=2026-03-03
@@ -322,4 +322,3 @@ DOMAIN-SUFFIX,amazon-adsystem.com,REJECT-DROP,extended-matching,pre-matching
 
 [MITM]
 hostname = %APPEND% video-dsp.pddpic.com, t-dsp.pinduoduo.com, images.pinduoduo.com
-

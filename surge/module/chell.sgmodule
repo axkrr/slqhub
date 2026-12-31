@@ -60,9 +60,9 @@ DOMAIN,orzonera.yingt.fun,REJECT
 DOMAIN,ali-stats.jpush.cn,REJECT
 DOMAIN,gd-stats.jpush.cn,REJECT
 # 可选开关
-# 顶部横幅有两条素材通道都已在上面用DOMAIN 拦住
-# 1) cdn.smartimg.chelaile.net.cn  7.6.7 起的横幅位 bigIcon 主地址
-# 2) image3.chelaile.net.cn        旧版横幅图（如 qb5ZXXzk.png）
+# 顶部横幅有两条素材通道都已在上面用DOMAIN拦住
+# 1) cdn.smartimg.chelaile.net.cn  7.6.7起的横幅位bigIcon主地址
+# 2) image3.chelaile.net.cn旧版横幅图（如qb5ZXXzk.png）
 DOMAIN-SUFFIX,image3.chelaile.net.cn,REJECT
 
 [URL Rewrite]
@@ -100,4 +100,4 @@ DOMAIN-SUFFIX,image3.chelaile.net.cn,REJECT
 [MITM]
 hostname = %APPEND% ad.chelaile.net.cn,atrace.chelaile.net.cn,api.chelaile.net.cn,cdn.api.chelaile.net.cn,cdn.api.chelaileapp.cn,web.chelaile.net.cn,image3.chelaile.net.cn,land.yg84.com,cdn.*.chelaileapp.cn
 #   wcp.taobao.com / 124.70.194.16 / 110.43.121.3
-#                             广告追踪的共用 CDN 与裸 IP 回源，误伤风险高于收益
+#                             广告追踪的共用CDN与裸IP回源，误伤风险高于收益

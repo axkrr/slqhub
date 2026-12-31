@@ -3,7 +3,7 @@
 #!category=axkrr
 #!author=@axkrr
 #!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/newapi.png
-#!date=2026-12-24
+#!update=2026-12-24
 
 [Header Rewrite]
 http-request ^https?://([^/]+\.)?(agentrouter\.org|air-outer\.com)([:/]|$) header-del User-Agent

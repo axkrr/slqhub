@@ -1,6 +1,6 @@
 #!name=HTTPDNS拦截器
 #!desc=拦截常见的HTTPDNS服务
-#!category=iKeLee
+#!category=ikelee
 #!author=@可莉🅥
 #!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/httpdns.png
 #!update=2026-03-01
@@ -160,4 +160,3 @@ URL-REGEX,"^http:\/\/\[[0-9a-fA-F:]+\]:\d+\/httpdns\/",REJECT-DROP,extended-matc
 
 [MITM]
 hostname = %APPEND% appconf.mail.163.com, msglb.91160.com, ucdc2-upaas.uc.cn
-

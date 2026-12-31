@@ -1,12 +1,12 @@
 #!name=Local Device Loopback
-#!desc=Reflect 10.7.0.1 back to this device for on-device developer tools.
+#!desc=本机回环
 #!category=general
 #!author=@baby
-#!icon=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Loop.png
+#!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/loopback.png
 #!update=2026-12-01
 
 [General]
-ipv6-vif = auto // 强制给 tun 配 IPv6 地址；关蜂窝后接口仍有地址，才可能不被判为无网络、隧道不暂停
+ipv6-vif = auto // 强制给tun配IPv6地址
 tun-included-routes = %INSERT% 10.7.0.1/32
 
 [IP Rewrite]

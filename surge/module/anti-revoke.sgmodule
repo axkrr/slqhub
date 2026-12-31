@@ -1,8 +1,8 @@
 #!name=apple证书屏蔽验证
-#!desc=精准屏蔽p12证书验证
+#!desc=p12证书屏蔽
 #!category=tools
 #!author=@Salem
-#!icon=https://cdn.jsdelivr.net/gh/salem-2007/apple-cert-block@main/icon.png
+#!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/anti-revoke.png
 #!update=2026-05-26
 
 [Rule]

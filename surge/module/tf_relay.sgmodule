@@ -1,8 +1,8 @@
 #!name=TestFlight Relay
-#!desc=TestFlight请求脚本中转、多账号索引合并和详情缓存
+#!desc=TestFlight请求中转
 #!category=enhance
 #!author=@小白脸,@axkrr
-#!icon=https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/testflight(2).png
+#!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/testflight.png
 #!update=2026-12-01
 
 [Script]

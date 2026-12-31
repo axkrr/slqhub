@@ -1,6 +1,6 @@
 #!name=Google
 #!desc=谷歌系广告净化
-#!category=iNaiSi
+#!category=inaisi
 #!author=@奶思
 #!icon=https://raw.githubusercontent.com/axkrr/slqhub/main/icon/google.png
 #!update=2026-05-18
@@ -61,4 +61,3 @@ DOMAIN-SUFFIX,adclick.g.doublecklick.net,REJECT
 
 [MITM]
 hostname = %APPEND% pagead2.googlesyndication.com
-
