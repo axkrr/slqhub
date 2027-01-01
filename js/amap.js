@@ -2,7 +2,7 @@
  * @name amap
  * @desc amap checkin
  * @author @wf021325,@axkrr
- * @update 2026-12-30
+ * @update 2027-01-01
 */
 const VERSION = 'v1.8.29';
 const CK_KEY = 'GD_Val';
@@ -14,7 +14,10 @@ const ENDS = [
     actID: '5DRBxfzndQq', playID: '5DRBxfFiaXN', signPath: '/ws/alice/activity/daily_sign/do_sign' },
 ];
 const SIGN_SALT = '@oEEln6dQJK7lRfGxQjlyGthZ4loXcRHR';
-const H5_COMMON_SIGN_KEY = 'oEEln6dQJK7lRfGxQjlyGthZ4loXcRHR';
+const H5_COMMON_SIGN_KEY = 'dca33e0c6ae5be7073e2b4c87642c8f4';
+// 备用签名密钥
+const H5_SIGN_KEYS = [H5_COMMON_SIGN_KEY, 'oEEln6dQJK7lRfGxQjlyGthZ4loXcRHR'];
+let h5KeyIdx = 0;
 const RSA_MODULUS = 'bef300cfa40f68ae05c916b6595e36c44d5a5d688955dba02eab8ebe577a254a29b2401a537ca10a2942dc680f9c679a1750167ba35683563ec811a74128e1f67820d4c9d7c9f4f00180b76e5baebcb3c8eb6ea415336bf330ee85dac5bfdb759ce2f6acd117b3f7d3825a0aa712722f9b142e33896b28ed3072f5f4dba89cd9';
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 amap/12.13.1.2034 AliApp(amap/12.13.1.2034) NetType/WiFi';
 const UA_MEMBER = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 amap/17.06.1.2019 AliApp(amap/17.06.1.2019) NetType/WiFi';
@@ -97,9 +100,19 @@ function encodedForm(obj) {
 function requestSign(channel, signValues, order) {
   if (channel === 'h5_common') {
     return md5(order.map((key) => signValues[key]).join('')
-      + `@${H5_COMMON_SIGN_KEY}`).toUpperCase();
+      + `@${H5_SIGN_KEYS[h5KeyIdx]}`).toUpperCase();
   }
   return md5(channel + SIGN_SALT).toUpperCase();
+}
+
+async function postSigned(build) {
+  let res = await post(build());
+  if (res.obj && /signature|签名/i.test(String(res.obj.message || ''))) {
+    h5KeyIdx = (h5KeyIdx + 1) % H5_SIGN_KEYS.length;
+    console.log(`[高德] 签名失败换key重试${h5KeyIdx}`);
+    res = await post(build());
+  }
+  return res;
 }
 
 function randomKey() {
@@ -208,7 +221,7 @@ function isAuthFail(message) {
 
 async function queryToday(end, ck, extra, tries) {
   const n = tries || 0;
-  const show = await post(buildRequest('/ws/car-place/show', Object.assign({
+  const show = await postSigned(() => buildRequest('/ws/car-place/show', Object.assign({
     playID: end.playID,
     playTypes: 'dailySign',
     playIDs: end.playID,
@@ -241,7 +254,7 @@ async function signOneEnd(end, ck) {
   if (error) {
     // 兜底逐个试signTerm
     for (const term of [4, 5, 1, 2, 3, 6, 7, 8]) {
-      const done = await post(buildRequest(end.signPath, {
+      const done = await postSigned(() => buildRequest(end.signPath, {
         playID: end.playID, signTerm: term, signType: '1',
         signDay: new Date().getDay() + 1, div: end.needsDevice ? (ck.div || '') : '',
       }, ck, end));
@@ -258,7 +271,7 @@ async function signOneEnd(end, ck) {
   const award = today.award && today.award.amount != null ? `，奖励${today.award.amount}里程` : '';
   if (Number(today.isSign) === 1) return `✅ ${end.name}：今日已签到（${today.date}${award}）`;
 
-  const done = await post(buildRequest(end.signPath, {
+  const done = await postSigned(() => buildRequest(end.signPath, {
     playID: end.playID,
     signTerm: daily.signTerm,
     signType: '1',
@@ -302,7 +315,7 @@ async function signMember(ck) {
   const { daily, today } = q;
   const award = today.award && today.award.amount != null ? `，奖励${today.award.amount}里程` : '';
   if (Number(today.isSign) === 1) return `✅ 新渠道：今日已签到（${today.date}${award}）`;
-  const done = await post(buildRequest(end.signPath, {
+  const done = await postSigned(() => buildRequest(end.signPath, {
     playID: end.playID,
     signTerm: daily.signTerm,
     signType: '1',
