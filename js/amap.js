@@ -2,7 +2,7 @@
  * @name amap
  * @desc amap checkin
  * @author @wf021325,@axkrr
- * @update 2027-01-01
+ * @update 2027-01-02
 */
 const VERSION = 'v1.8.29';
 const CK_KEY = 'GD_Val';
@@ -125,6 +125,11 @@ function randomKey() {
 function buildRequest(path, extra, ck, end, channelOverride) {
   const key = randomKey();
   const channel = channelOverride || end.channel;
+  // do_sign 必须带 ts 参与签名，缺 ts 必报 Signature verification failed
+  if (channel === 'h5_common' && path.includes('do_sign')
+    && !(extra && extra.ts != null)) {
+    extra = Object.assign({}, extra, { ts: Math.floor(Date.now() / 1000) });
+  }
   const signFields = {};
   if (channel === 'h5_common') {
     Object.keys(extra || {}).forEach((name) => {
@@ -320,6 +325,7 @@ async function signMember(ck) {
     signTerm: daily.signTerm,
     signType: '1',
     signDay: today.day,
+    miniApp: '1',
     div: ck.div || '',
   }, ck, end));
   if (done.error) return `❌ 新渠道：签到请求失败：${done.error}`;
